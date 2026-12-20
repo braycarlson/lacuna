@@ -28,38 +28,16 @@ jobs:
             - uses: astral-sh/setup-uv@v10.3.3
 
             - name: Install Python
-              run: uv python install 3.15
+              run: uv python install 3.14 3.15
 
-            - name: Check
-              run: zig build check --summary all
+            - name: Check and audit wheels
+              run: zig build check test:audit --summary all
 
             - name: Check raw
               run: |
                   include=$(uv run --no-project --python 3.15 python -c "import sysconfig; print(sysconfig.get_paths()['include'])")
                   zig build raw "-Dpython-include=$include" --summary all
                   git diff --exit-code src/raw.zig
-
-    wheel:
-        runs-on: ubuntu-latest
-        defaults:
-            run:
-                shell: bash
-        env:
-            UV_PYTHON: 3.14+gil
-        steps:
-            - uses: actions/checkout@v7
-
-            - uses: mlugg/setup-zig@v2
-              with:
-                  version: 0.17.1
-
-            - uses: astral-sh/setup-uv@v10.3.3
-
-            - name: Install Python
-              run: uv python install 3.14
-
-            - name: Build and audit wheels
-              run: zig build wheel test:audit --summary all
 
     ci:
         strategy:
@@ -213,7 +191,9 @@ jobs:
             - uses: astral-sh/setup-uv@v10.3.3
 
             - name: Build wheels
-              run: zig build wheel:hello wheel:interop wheel:protocols wheel:sample wheel:wide --summary all
+              run: |
+                  zig build wheel-host:hello wheel-host:interop wheel-host:protocols wheel-host:sample \
+                      wheel-host:wide -Dwheel-platform=ios_13_0_arm64_iphonesimulator --summary all
 
             - name: Download Python
               run: |

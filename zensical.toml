@@ -1,0 +1,11 @@
+[project]
+site_name = "lacuna"
+site_description = "A library for CPython extension modules in Zig."
+site_url = "https://braycarlson.github.io/lacuna/"
+repo_name = "braycarlson/lacuna"
+repo_url = "https://github.com/braycarlson/lacuna"
+copyright = "Copyright (c) 2026 Brayden Carlson"
+dev_addr = "localhost:7602"
+
+[project.theme]
+favicon = "assets/lacuna-icon-on-dark-32.png"

@@ -10,6 +10,14 @@ ci:
     zig build ci
     zig build test:unit -Doptimize=safe
 
+[doc('Build the documentation site and fail on a broken link')]
+docs:
+    uv run --only-group docs zensical build --strict
+
+[doc('Serve the documentation site with live reload')]
+docs-run:
+    uv run --only-group docs zensical serve
+
 [doc('Install both example packages into zig-out/python')]
 example:
     zig build example

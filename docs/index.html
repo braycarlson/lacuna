@@ -1,0 +1,2738 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>lacuna</title>
+    <meta name="description" content="A library for CPython extension modules in Zig. A module is a plain Zig declaration, and the conversions to and from Python are derived at compile time.">
+    <meta name="theme-color" content="#08080A">
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/lacuna-icon-on-dark-32.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" id="fonts" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&family=Shippori+Mincho:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+    <script>
+        document.documentElement.classList.add("loading", "scripted");
+
+        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            document.documentElement.classList.add("motion");
+        }
+    </script>
+    <style>
+        :root {
+            --ash: #BDBFC5;
+            --body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+            --code: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+            --display: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+            --ease: cubic-bezier(0.16, 1, 0.3, 1);
+            --frame: 1240px;
+            --gutter: clamp(20px, 5vw, 72px);
+            --line: rgb(244 245 247 / 0.09);
+            --line-strong: rgb(244 245 247 / 0.24);
+            --mist: #8B8E96;
+            --moon: #F4F5F7;
+            --night: #08080A;
+            --panel: #0E0E11;
+            --shu: #C23B22;
+            --shu-bright: #EC6450;
+            --space: clamp(96px, 11vw, 168px);
+            color-scheme: dark;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            -webkit-text-size-adjust: 100%;
+            text-size-adjust: 100%;
+            background: var(--night);
+            scrollbar-color: #34353A var(--night);
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+            html:focus-within {
+                scroll-behavior: smooth;
+            }
+        }
+
+        body {
+            margin: 0;
+            overflow-x: clip;
+            background: var(--night);
+            color: var(--ash);
+            font: 400 17px/1.8 var(--body);
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        ::selection {
+            background: rgb(244 245 247 / 0.22);
+            color: var(--moon);
+        }
+
+        a {
+            color: inherit;
+        }
+
+        :focus-visible {
+            outline: 1.5px solid var(--moon);
+            outline-offset: 4px;
+        }
+
+        p {
+            margin: 0;
+        }
+
+        h1,
+        h2,
+        h3 {
+            margin: 0;
+            color: var(--moon);
+            font-family: var(--display);
+            font-weight: 500;
+            text-wrap: balance;
+        }
+
+        h2 {
+            font-size: clamp(34px, 4.4vw, 58px);
+            line-height: 1.14;
+            letter-spacing: -0.01em;
+        }
+
+        h3 {
+            font-size: 23px;
+            line-height: 1.35;
+        }
+
+        code {
+            font-family: var(--code);
+            font-size: 0.84em;
+        }
+
+        p code {
+            padding: 0.12em 0.4em;
+            border: 1px solid var(--line);
+            border-radius: 2px;
+            background: #121216;
+            color: var(--moon);
+            white-space: nowrap;
+        }
+
+        .sprite {
+            position: absolute;
+            width: 0;
+            height: 0;
+            overflow: hidden;
+        }
+
+        .visually-hidden {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            margin: -1px;
+            padding: 0;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        .skip {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            z-index: 30;
+            padding: 12px 18px;
+            background: var(--moon);
+            color: var(--night);
+            font: 500 14px/1 var(--body);
+            translate: 0 -200%;
+        }
+
+        .skip:focus {
+            translate: 0 0;
+        }
+
+        .frame {
+            width: min(var(--frame), 100% - 2 * var(--gutter));
+            margin-inline: auto;
+        }
+
+        .bar {
+            position: absolute;
+            inset: 0 0 auto;
+            z-index: 10;
+        }
+
+        .bar-inner {
+            display: flex;
+            align-items: center;
+            gap: 22px;
+            min-height: 96px;
+        }
+
+        .brand {
+            display: block;
+            color: var(--moon);
+        }
+
+        .brand svg {
+            display: block;
+            width: 126px;
+            height: auto;
+            fill: currentColor;
+        }
+
+        .version {
+            padding: 5px 10px 4px;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            color: var(--mist);
+            font: 400 11.5px/1 var(--code);
+            text-decoration: none;
+            transition: border-color 0.3s ease, color 0.3s ease;
+        }
+
+        .version:hover {
+            border-color: var(--line-strong);
+            color: var(--moon);
+        }
+
+        .bar nav {
+            display: flex;
+            gap: clamp(20px, 3vw, 44px);
+            margin-left: auto;
+        }
+
+        .bar nav a,
+        .foot nav a {
+            color: var(--ash);
+            font: 500 13px/1 var(--body);
+            letter-spacing: 0.14em;
+            text-decoration: none;
+            transition: color 0.3s ease;
+        }
+
+        .bar nav a:hover,
+        .foot nav a:hover {
+            color: var(--moon);
+        }
+
+        .hero {
+            --moon-size: clamp(240px, min(30vw, 46svh), 440px);
+            position: relative;
+            isolation: isolate;
+            display: grid;
+            align-items: center;
+            min-height: max(720px, 100svh);
+            overflow-x: clip;
+            background: linear-gradient(#030304, var(--night) 58%);
+        }
+
+        .sky {
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .haze {
+            position: absolute;
+            top: var(--top);
+            left: -25%;
+            width: 150%;
+            height: var(--height);
+            background: radial-gradient(closest-side, rgb(244 245 247 / var(--alpha)), transparent);
+        }
+
+        .hero-inner {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: center;
+            column-gap: clamp(32px, 5vw, 80px);
+            padding-block: 128px 196px;
+        }
+
+        .hero-copy {
+            display: grid;
+            gap: 30px;
+            max-width: 610px;
+        }
+
+        .moon {
+            position: relative;
+            z-index: -1;
+            display: grid;
+            grid-template-columns: var(--moon-size) auto;
+            align-items: center;
+            column-gap: clamp(24px, 3.4vw, 52px);
+            margin-top: calc(var(--moon-size) * -0.3);
+        }
+
+        .moon::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: calc(var(--moon-size) / 2);
+            width: calc(var(--moon-size) * 5);
+            aspect-ratio: 1;
+            translate: -50% -50%;
+            background: radial-gradient(closest-side, rgb(214 220 234 / 0.07) 20%, rgb(214 220 234 / 0.03) 36%, rgb(214 220 234 / 0.011) 60%, transparent);
+        }
+
+        .rise {
+            position: relative;
+        }
+
+        .rise svg {
+            display: block;
+            width: 100%;
+            height: auto;
+        }
+
+        .halo {
+            position: absolute;
+            inset: -50%;
+            background: radial-gradient(closest-side, rgb(244 245 247 / 0.06) 50%, rgb(244 245 247 / 0.02) 72%, transparent);
+        }
+
+        .signature {
+            display: grid;
+            justify-items: center;
+            gap: 0.9em;
+            font-size: calc(var(--moon-size) * 0.054);
+        }
+
+        .hero h1 {
+            font-size: clamp(40px, 4.7vw, 70px);
+            line-height: 1.1;
+            letter-spacing: -0.015em;
+        }
+
+        .hero h1 .line {
+            display: block;
+        }
+
+        .lede {
+            max-width: 31em;
+            font-size: 17.5px;
+            line-height: 1.85;
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin-top: 8px;
+        }
+
+        .button {
+            display: inline-flex;
+            align-items: center;
+            min-height: 52px;
+            padding: 0 28px;
+            border: 1px solid var(--line-strong);
+            background: rgb(8 8 10 / 0.4);
+            color: var(--moon);
+            font: 500 13.5px/1 var(--body);
+            letter-spacing: 0.14em;
+            text-decoration: none;
+            transition: background 0.45s var(--ease), border-color 0.45s var(--ease), color 0.45s var(--ease);
+        }
+
+        .button:hover {
+            border-color: var(--moon);
+        }
+
+        .button.primary {
+            border-color: var(--moon);
+            background: var(--moon);
+            color: var(--night);
+        }
+
+        .button.primary:hover {
+            background: transparent;
+            color: var(--moon);
+        }
+
+        .cue {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            display: grid;
+            justify-items: center;
+            gap: 14px;
+            translate: -50% 0;
+            color: var(--mist);
+            font: 500 10.5px/1 var(--body);
+            letter-spacing: 0.34em;
+            text-decoration: none;
+            text-transform: uppercase;
+        }
+
+        .cue::after {
+            content: "";
+            width: 1px;
+            height: 48px;
+            background-color: var(--line);
+            background-image: linear-gradient(var(--moon), var(--moon));
+            background-repeat: no-repeat;
+            background-size: 1px 16px;
+        }
+
+        .inscription {
+            color: rgb(244 245 247 / 0.82);
+            font-family: var(--display);
+            font-weight: 400;
+            letter-spacing: 0.39em;
+            line-height: 1;
+            writing-mode: vertical-rl;
+        }
+
+        .seal {
+            display: block;
+            width: 1.39em;
+            height: 1.39em;
+            color: var(--shu);
+        }
+
+        #carve text {
+            font-family: var(--display);
+            font-weight: 600;
+        }
+
+        .overview-head {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr);
+            align-items: start;
+            gap: clamp(36px, 7vw, 120px);
+        }
+
+        .tategaki {
+            display: grid;
+            justify-items: center;
+            gap: 22px;
+        }
+
+        .tategaki-title {
+            margin: 0;
+            color: var(--moon);
+            font: 400 clamp(42px, 5vw, 68px)/1.06 var(--display);
+            letter-spacing: 0.14em;
+            writing-mode: vertical-rl;
+        }
+
+        .tategaki-reading {
+            color: var(--mist);
+            font: 500 11px/1 var(--body);
+            letter-spacing: 0.3em;
+            text-transform: uppercase;
+            writing-mode: vertical-rl;
+        }
+
+        .overview-copy {
+            display: grid;
+            align-content: start;
+            gap: 24px;
+            max-width: 40em;
+            padding-top: 6px;
+        }
+
+        .overview-copy p {
+            max-width: 36em;
+        }
+
+        .section {
+            position: relative;
+            isolation: isolate;
+            padding-block: var(--space);
+        }
+
+        .section + .section {
+            padding-top: 0;
+        }
+
+        .section + .section > .frame {
+            padding-top: var(--space);
+            border-top: 1px solid var(--line);
+        }
+
+        .watermark {
+            position: absolute;
+            top: calc(var(--space) - 0.06em);
+            right: max(var(--gutter), (100% - var(--frame)) / 2);
+            z-index: -1;
+            color: transparent;
+            font: 400 clamp(200px, 25vw, 360px)/1 var(--display);
+            pointer-events: none;
+            user-select: none;
+            -webkit-text-stroke: 1px rgb(244 245 247 / 0.075);
+        }
+
+        .watermark.left {
+            right: auto;
+            left: max(var(--gutter), (100% - var(--frame)) / 2);
+            translate: -14% 0;
+        }
+
+        .head {
+            display: grid;
+            align-content: start;
+            gap: 26px;
+        }
+
+        .head.wide {
+            grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+            align-items: end;
+            column-gap: clamp(40px, 7vw, 120px);
+            margin-bottom: clamp(56px, 7vw, 96px);
+        }
+
+        .head.wide .marker {
+            grid-column: 1 / -1;
+        }
+
+        .head-copy {
+            display: grid;
+            gap: 16px;
+            max-width: 32em;
+        }
+
+        .marker {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .numeral {
+            padding: 7px 6px 6px;
+            border: 1px solid var(--line-strong);
+            border-radius: 2px;
+            color: var(--moon);
+            font: 500 15px/1.1 var(--display);
+            letter-spacing: 0.12em;
+            writing-mode: vertical-rl;
+        }
+
+        .label {
+            color: var(--mist);
+            font: 500 11.5px/1 var(--body);
+            letter-spacing: 0.32em;
+            text-transform: uppercase;
+        }
+
+        .hint {
+            color: var(--mist);
+            font-size: 15px;
+        }
+
+        .split {
+            display: grid;
+            grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+            align-items: start;
+            gap: clamp(48px, 7vw, 120px);
+        }
+
+        .panel {
+            min-width: 0;
+            margin: 0;
+            border: 1px solid var(--line);
+            border-radius: 2px;
+            background: var(--panel);
+            color: #D6D8DD;
+        }
+
+        .panel-head {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            min-height: 46px;
+            padding: 0 22px;
+            border-bottom: 1px solid var(--line);
+            color: var(--mist);
+            font: 400 12px/1 var(--code);
+        }
+
+        .panel pre {
+            position: relative;
+            z-index: 2;
+            margin: 0;
+            padding: 22px 24px 26px;
+            overflow-x: auto;
+            font: 400 13px/1.8 var(--code);
+            tab-size: 4;
+            scrollbar-color: #34353A transparent;
+            scrollbar-width: thin;
+        }
+
+        .panel code {
+            font-size: 1em;
+        }
+
+        .k,
+        .kr {
+            color: #F4F5F7;
+            font-weight: 500;
+        }
+
+        .kc,
+        .go,
+        .mi,
+        .mf {
+            color: #E6E7EA;
+        }
+
+        .nc,
+        .nf {
+            color: #FFFFFF;
+            font-weight: 500;
+        }
+
+        .s,
+        .sd,
+        .nd {
+            color: #A3A6AE;
+        }
+
+        .bp,
+        .kt,
+        .nb,
+        .ne {
+            color: #CBCDD3;
+            font-style: italic;
+        }
+
+        .gp,
+        .o,
+        .p {
+            color: #7D8088;
+        }
+
+        .copy,
+        .again {
+            padding: 7px 12px;
+            border: 1px solid var(--line);
+            background: transparent;
+            color: var(--mist);
+            font: 500 10.5px/1 var(--body);
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: border-color 0.3s ease, color 0.3s ease;
+        }
+
+        .copy:hover,
+        .again:hover {
+            border-color: var(--line-strong);
+            color: var(--moon);
+        }
+
+        .pair {
+            position: relative;
+            isolation: isolate;
+            display: grid;
+            grid-template-columns: minmax(0, max-content) minmax(0, max-content);
+            align-items: center;
+            justify-content: space-between;
+            gap: clamp(48px, 6vw, 96px);
+        }
+
+        .pair pre {
+            font-size: 12.5px;
+        }
+
+        .thread {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            pointer-events: none;
+        }
+
+        .thread.loose {
+            display: none;
+        }
+
+        .thread path {
+            fill: none;
+            stroke: var(--moon);
+            stroke-width: 1.2;
+            stroke-linecap: round;
+            filter: drop-shadow(0 0 3px rgb(244 245 247 / 0.55));
+        }
+
+        .knot {
+            fill: var(--moon);
+        }
+
+        .link {
+            background: linear-gradient(currentColor, currentColor) no-repeat 0 100% / 0 1px;
+            transition: color 0.5s ease, background-size 0.5s var(--ease), text-shadow 0.5s ease;
+        }
+
+        .link.lit,
+        .link.lit * {
+            color: #FFFFFF;
+            text-shadow: 0 0 14px rgb(244 245 247 / 0.7);
+        }
+
+        .link.lit {
+            background-size: 100% 1px;
+        }
+
+        .console {
+            border: 1px solid var(--line);
+            border-radius: 2px;
+            background: var(--panel);
+            color: #D6D8DD;
+            box-shadow: 0 40px 120px -40px rgb(244 245 247 / 0.08);
+        }
+
+        .transcript {
+            height: 412px;
+            margin: 0;
+            padding: 22px 24px 10px;
+            overflow-y: auto;
+            list-style: none;
+            font: 400 13.5px/1.75 var(--code);
+            scrollbar-color: #34353A transparent;
+            scrollbar-width: thin;
+        }
+
+        .transcript li {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .transcript [data-kind="in"]::before {
+            content: ">>> ";
+            color: #7D8088;
+        }
+
+        .transcript [data-kind="out"] {
+            color: var(--moon);
+        }
+
+        .transcript [data-kind="err"] {
+            color: var(--mist);
+        }
+
+        .transcript [data-kind="exc"] {
+            color: var(--shu-bright);
+        }
+
+        .typing::after {
+            content: "";
+            display: inline-block;
+            width: 0.55em;
+            height: 1.15em;
+            margin-left: 1px;
+            vertical-align: -0.2em;
+            background: var(--moon);
+            animation: blink 1s steps(1) infinite;
+        }
+
+        .prompt {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px;
+            padding: 16px 24px 20px;
+            border-top: 1px solid var(--line);
+            font: 400 13.5px/1.75 var(--code);
+        }
+
+        .prompt-mark {
+            margin-right: 6px;
+            color: #7D8088;
+        }
+
+        .prompt input {
+            width: 21ch;
+            min-width: 0;
+            padding: 2px 4px;
+            border: 0;
+            border-bottom: 1px solid #44464C;
+            border-radius: 0;
+            background: transparent;
+            color: var(--moon);
+            font: inherit;
+            transition: border-color 0.3s ease, color 0.3s ease;
+        }
+
+        .prompt input:focus {
+            border-bottom-color: var(--moon);
+            outline: none;
+        }
+
+        .run {
+            margin-left: auto;
+            padding: 10px 20px;
+            border: 1px solid var(--moon);
+            background: var(--moon);
+            color: var(--night);
+            font: 500 11.5px/1 var(--body);
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: background 0.4s var(--ease), color 0.4s var(--ease);
+        }
+
+        .run:hover {
+            background: transparent;
+            color: var(--moon);
+        }
+
+        .tabs {
+            display: flex;
+            gap: clamp(28px, 4vw, 56px);
+            margin-bottom: clamp(40px, 5vw, 64px);
+            border-bottom: 1px solid var(--line);
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+
+        .tabs button {
+            position: relative;
+            display: grid;
+            justify-items: start;
+            gap: 8px;
+            flex: none;
+            padding: 0 0 18px;
+            border: 0;
+            background: none;
+            color: var(--mist);
+            font: 500 14px/1 var(--body);
+            letter-spacing: 0.1em;
+            cursor: pointer;
+            transition: color 0.3s ease;
+        }
+
+        .tabs .ja {
+            color: #5F626A;
+            font: 400 11px/1 var(--display);
+            letter-spacing: 0.2em;
+            transition: color 0.3s ease;
+        }
+
+        .tabs button::after {
+            content: "";
+            position: absolute;
+            inset: auto 0 0;
+            height: 1px;
+            background: var(--moon);
+            scale: 0 1;
+            transform-origin: left;
+            transition: scale 0.6s var(--ease);
+        }
+
+        .tabs button:hover,
+        .tabs [aria-selected="true"] {
+            color: var(--moon);
+        }
+
+        .tabs button:hover .ja,
+        .tabs [aria-selected="true"] .ja {
+            color: var(--mist);
+        }
+
+        .tabs [aria-selected="true"]::after {
+            scale: 1 1;
+        }
+
+        html:not(.scripted) .tabs {
+            display: none;
+        }
+
+        .form {
+            display: grid;
+            grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+            gap: clamp(32px, 6vw, 96px);
+        }
+
+        html:not(.scripted) .form + .form {
+            margin-top: 72px;
+        }
+
+        .scripted .form:not(.shown) {
+            display: none;
+        }
+
+        .form-copy {
+            display: grid;
+            align-content: start;
+            gap: 14px;
+        }
+
+        .form-code {
+            display: grid;
+            gap: 14px;
+            min-width: 0;
+        }
+
+        .wheels-split {
+            grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+        }
+
+        .sticky {
+            position: sticky;
+            top: 12vh;
+        }
+
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px 26px;
+            color: var(--mist);
+            font-size: 14px;
+        }
+
+        .legend span {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .legend i {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+        }
+
+        .tag {
+            min-height: 4.4em;
+            margin-top: 14px;
+            padding-top: 20px;
+            border-top: 1px solid var(--line);
+            color: var(--mist);
+            font: 400 12.5px/1.65 var(--code);
+            overflow-wrap: anywhere;
+        }
+
+        .board-frame {
+            justify-self: center;
+            max-width: 100%;
+            margin: 0;
+            overflow-x: auto;
+        }
+
+        .board {
+            --grid: rgb(244 245 247 / 0.16);
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+
+        .board thead th {
+            height: 172px;
+            padding: 0 0 18px;
+            vertical-align: bottom;
+            color: var(--ash);
+            font: 500 12.5px/1 var(--body);
+            letter-spacing: 0.04em;
+            transition: color 0.3s ease;
+        }
+
+        .board thead th span {
+            display: inline-block;
+            writing-mode: vertical-rl;
+            white-space: nowrap;
+        }
+
+        .board thead small {
+            margin-top: 6px;
+            color: var(--mist);
+            font: 400 11px/1 var(--code);
+        }
+
+        .board .group th {
+            padding: 30px 0 12px;
+            color: var(--moon);
+            font: 500 11px/1 var(--body);
+            letter-spacing: 0.3em;
+            text-align: left;
+            text-transform: uppercase;
+        }
+
+        .board thead + tbody .group th {
+            padding-top: 4px;
+        }
+
+        .board th[scope="row"] {
+            padding: 0 18px 0 0;
+            color: var(--mist);
+            font: 400 12px/1 var(--code);
+            text-align: right;
+            white-space: nowrap;
+            transition: color 0.3s ease;
+        }
+
+        .board .lit {
+            color: var(--moon);
+        }
+
+        .board td {
+            --h-position: 0 50%;
+            --h-size: 100% 1px;
+            --v-position: 50% 0;
+            --v-size: 1px 100%;
+            position: relative;
+            width: 32px;
+            height: 32px;
+            padding: 0;
+            background-image: linear-gradient(var(--grid), var(--grid)), linear-gradient(var(--grid), var(--grid));
+            background-position: var(--v-position), var(--h-position);
+            background-repeat: no-repeat;
+            background-size: var(--v-size), var(--h-size);
+        }
+
+        .board thead td {
+            background: none;
+        }
+
+        .board .group + tr td {
+            --v-position: 50% 100%;
+            --v-size: 1px 50%;
+        }
+
+        .board tr:last-child td {
+            --v-position: 50% 0;
+            --v-size: 1px 50%;
+        }
+
+        .board .group + tr:last-child td {
+            --v-size: 0 0;
+        }
+
+        .board td:first-of-type {
+            --h-position: 100% 50%;
+            --h-size: 50% 1px;
+        }
+
+        .board td:last-of-type {
+            --h-position: 0 50%;
+            --h-size: 50% 1px;
+        }
+
+        .black,
+        .board td[data-wheel]::after {
+            background: radial-gradient(circle at 34% 30%, #6A6C72, #1B1C1F 42%, #050506 78%);
+            box-shadow: inset 0 0 0 1px rgb(244 245 247 / 0.2), 0 2px 4px rgb(0 0 0 / 0.6);
+        }
+
+        .white,
+        .board td[data-wheel]:nth-of-type(1)::after,
+        .board td[data-wheel]:nth-of-type(3)::after {
+            background: radial-gradient(circle at 34% 30%, #FFFFFF, #ECEDF0 40%, #A9ACB3 96%);
+            box-shadow: 0 2px 4px rgb(0 0 0 / 0.6);
+        }
+
+        .board td[data-wheel]::after {
+            content: "";
+            position: absolute;
+            inset: 3px;
+            border-radius: 50%;
+            transition: opacity 0.35s ease, scale 0.5s var(--ease), outline-color 0.3s ease;
+            outline: 1.5px solid transparent;
+            outline-offset: 2px;
+        }
+
+        .board td.lit::after {
+            outline-color: var(--moon);
+        }
+
+        .board td.last::before {
+            content: "";
+            position: absolute;
+            inset: 11px;
+            z-index: 1;
+            border: 1.5px solid var(--moon);
+            border-radius: 50%;
+        }
+
+        .board td.last:nth-of-type(1)::before,
+        .board td.last:nth-of-type(3)::before {
+            border-color: var(--night);
+        }
+
+        .steps {
+            position: relative;
+            display: grid;
+            gap: clamp(56px, 7vw, 96px);
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .steps::before,
+        .steps::after {
+            content: "";
+            position: absolute;
+            top: 24px;
+            left: 23.5px;
+            width: 1px;
+        }
+
+        .steps::before {
+            height: var(--track, 0);
+            background: var(--line);
+        }
+
+        .steps::after {
+            height: var(--fill, 0);
+            background: var(--moon);
+        }
+
+        .step {
+            display: grid;
+            grid-template-columns: 48px minmax(0, 4fr) minmax(0, 7fr);
+            align-items: start;
+            gap: 0 clamp(24px, 4vw, 64px);
+        }
+
+        .step-number {
+            position: relative;
+            z-index: 1;
+            display: grid;
+            place-items: center;
+            width: 48px;
+            height: 48px;
+            border: 1px solid var(--line-strong);
+            border-radius: 50%;
+            background: var(--night);
+            color: var(--moon);
+            font: 500 19px/1 var(--display);
+            transition: background 0.6s var(--ease), border-color 0.6s var(--ease), color 0.6s var(--ease);
+        }
+
+        .step.lit .step-number {
+            border-color: var(--moon);
+            background: var(--moon);
+            color: var(--night);
+        }
+
+        .step-copy {
+            display: grid;
+            gap: 12px;
+            padding-top: 6px;
+        }
+
+        .foot {
+            --mark-opacity: 0.6;
+            --mark-top: clamp(80px, 9vw, 136px);
+            padding-top: var(--mark-top);
+            background: radial-gradient(min(640px, 90vw) calc(var(--mark-top) + 36px) at 50% calc(var(--mark-top) + 36px), rgb(214 220 234 / 0.07), rgb(214 220 234 / 0.024) 45%, transparent);
+        }
+
+        .foot-brand {
+            display: block;
+            width: 72px;
+            margin: 0 auto;
+            color: var(--moon);
+        }
+
+        .foot-brand svg {
+            display: block;
+            width: 72px;
+            height: 72px;
+            fill: currentColor;
+            opacity: var(--mark-opacity);
+            transition: opacity 0.3s ease;
+        }
+
+        .foot-brand:hover svg {
+            opacity: 1;
+        }
+
+        .foot-base {
+            display: grid;
+            justify-items: center;
+            gap: 30px;
+            margin-top: clamp(48px, 5vw, 72px);
+            padding-bottom: 72px;
+        }
+
+        .foot-word {
+            display: block;
+            width: 132px;
+            height: auto;
+            fill: var(--moon);
+        }
+
+        .foot nav {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 14px clamp(28px, 4vw, 56px);
+        }
+
+        .motion .haze {
+            animation: drift var(--period) ease-in-out var(--delay) infinite alternate;
+        }
+
+        .motion .halo {
+            animation: breathe 9s ease-in-out infinite;
+        }
+
+        .motion .cue::after {
+            animation: fall 2.8s var(--ease) infinite;
+        }
+
+        .idle .haze,
+        .idle .halo,
+        .idle .cue::after {
+            animation-play-state: paused;
+        }
+
+        .motion .rise {
+            transition: opacity 2.6s var(--ease) 0.15s, translate 2.6s var(--ease) 0.15s;
+        }
+
+        .motion.loading .rise {
+            opacity: 0;
+            translate: 0 14px;
+        }
+
+        .motion .dusk {
+            transition: opacity 3.2s ease 0.5s;
+        }
+
+        .motion.loading .dusk {
+            opacity: 0;
+        }
+
+        .motion .hero h1 .line {
+            transition: opacity 1.5s var(--ease) 0.35s, translate 1.5s var(--ease) 0.35s, filter 1.5s var(--ease) 0.35s;
+        }
+
+        .motion .hero h1 .line + .line {
+            transition-delay: 0.5s;
+        }
+
+        .motion.loading .hero h1 .line {
+            opacity: 0;
+            translate: 0 0.45em;
+            filter: blur(10px);
+        }
+
+        .motion .lede,
+        .motion .actions,
+        .motion .cue {
+            transition: opacity 1.3s var(--ease) 0.8s, translate 1.3s var(--ease) 0.8s;
+        }
+
+        .motion .actions {
+            transition-delay: 0.95s;
+        }
+
+        .motion .cue {
+            transition-delay: 1.8s;
+        }
+
+        .motion.loading .lede,
+        .motion.loading .actions,
+        .motion.loading .cue {
+            opacity: 0;
+            translate: 0 18px;
+        }
+
+        .motion.loading .cue {
+            translate: -50% 18px;
+        }
+
+        .motion .seal {
+            transition: opacity 0.35s ease 2s, scale 0.6s cubic-bezier(0.3, 1.2, 0.4, 1) 2s;
+        }
+
+        .motion.loading .seal {
+            opacity: 0;
+            scale: 1.4;
+        }
+
+        .motion .reveal {
+            transition: opacity 1.2s var(--ease) calc(var(--stagger, 0) * 0.1s), translate 1.2s var(--ease) calc(var(--stagger, 0) * 0.1s);
+        }
+
+        .motion .reveal:not(.seen) {
+            opacity: 0;
+            translate: 0 28px;
+        }
+
+        .motion .pair .panel + .panel pre {
+            transition: opacity 1.8s ease 0.9s, filter 1.8s var(--ease) 0.9s;
+        }
+
+        .motion .pair:not(.seen) .panel + .panel pre {
+            opacity: 0;
+            filter: blur(9px);
+        }
+
+        .motion .thread path {
+            stroke-dasharray: 1;
+            stroke-dashoffset: 1;
+        }
+
+        .motion .thread .knot {
+            opacity: 0;
+        }
+
+        .motion .thread.drawn path {
+            animation: draw 1s var(--ease) 0.3s forwards;
+        }
+
+        .motion .thread.drawn .knot {
+            animation: appear 0.4s ease 0.2s forwards;
+        }
+
+        .motion .thread.drawn .knot + .knot {
+            animation-delay: 1s;
+        }
+
+        .motion .pair .panel + .panel .link.lit {
+            transition-delay: 0.9s;
+        }
+
+        .motion .form.shown {
+            animation: rise 0.8s var(--ease);
+        }
+
+        .motion .board td[data-wheel]:not(.down)::after {
+            opacity: 0;
+            scale: 1.3;
+        }
+
+        @keyframes appear {
+            to {
+                opacity: 1;
+            }
+        }
+
+        @keyframes blink {
+            50% {
+                opacity: 0;
+            }
+        }
+
+        @keyframes breathe {
+            50% {
+                opacity: 0.35;
+            }
+        }
+
+        @keyframes draw {
+            to {
+                stroke-dashoffset: 0;
+            }
+        }
+
+        @keyframes drift {
+            from {
+                translate: calc(var(--reach) * -1) 0;
+            }
+
+            to {
+                translate: var(--reach) 0;
+            }
+        }
+
+        @keyframes fall {
+            from {
+                background-position: 0 -16px;
+            }
+
+            to {
+                background-position: 0 48px;
+            }
+        }
+
+        @keyframes rise {
+            from {
+                opacity: 0;
+                translate: 0 14px;
+            }
+        }
+
+        @media (max-width: 1359px) {
+            .pair {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+
+        @media (max-width: 1100px) {
+            .split,
+            .wheels-split,
+            .form {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .sticky {
+                position: static;
+            }
+
+            .step {
+                grid-template-columns: 48px minmax(0, 1fr);
+            }
+
+            .step .panel {
+                grid-column: 2;
+                margin-top: 24px;
+            }
+        }
+
+        @media (max-width: 860px), (max-aspect-ratio: 4 / 5) {
+            .hero {
+                --moon-size: clamp(200px, 56vw, 340px);
+                align-items: end;
+                min-height: auto;
+            }
+
+            .hero-inner {
+                grid-template-columns: minmax(0, 1fr);
+                row-gap: clamp(56px, 12vw, 96px);
+                padding-block: 136px 96px;
+            }
+
+            .moon {
+                order: -1;
+                justify-self: center;
+                margin-top: 0;
+            }
+
+            .cue {
+                display: none;
+            }
+
+            .hero h1 {
+                font-size: min(9vw, 52px);
+            }
+        }
+
+        @media (max-width: 860px) {
+            .head.wide {
+                grid-template-columns: minmax(0, 1fr);
+                row-gap: 22px;
+            }
+
+            .overview-head {
+                column-gap: 22px;
+            }
+
+            .tategaki-title {
+                font-size: 30px;
+            }
+
+            .watermark {
+                font-size: 46vw;
+            }
+        }
+
+        @media (max-width: 560px) {
+            body {
+                font-size: 16px;
+            }
+
+            .bar-inner {
+                min-height: 80px;
+                gap: 14px;
+            }
+
+            .brand svg {
+                width: 104px;
+            }
+
+            .version {
+                display: none;
+            }
+
+            .panel pre {
+                padding: 18px 18px 22px;
+                font-size: 12px;
+            }
+
+            .transcript,
+            .prompt {
+                padding-inline: 18px;
+                font-size: 12.5px;
+            }
+
+            .steps::before,
+            .steps::after {
+                display: none;
+            }
+
+            .step {
+                grid-template-columns: minmax(0, 1fr);
+                row-gap: 18px;
+            }
+
+            .step .panel {
+                grid-column: 1;
+                margin-top: 6px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <svg class="sprite" aria-hidden="true">
+        <defs>
+            <path id="mark" d="M248.493 16.292A178 178 0 0 0 74.255 323.442A68 68 0 0 1 88.999 267.164A157 157 0 0 1 107.746 248.327A144 144 0 0 1 248.493 16.292ZM302.398 274.936A55 55 0 0 1 298.637 218.705A89 89 0 0 0 213.62 89.492A55 55 0 0 0 178.557 105.193A144 144 0 0 0 136.555 191.252A89 89 0 0 1 116.322 238.239A144 144 0 0 1 131.56 231.336A144 144 0 0 0 202.724 172.033A89 89 0 0 1 151.251 236.296A144 144 0 0 0 98.957 275.521A55 55 0 0 0 91.625 334.935A178 178 0 0 0 131.639 352.019A89 89 0 0 1 188.173 268.83A55 55 0 0 0 217.476 241.87A89 89 0 0 0 220.912 171.337A55 55 0 0 0 236.324 150.139A89 89 0 0 0 242.112 104.332A55 55 0 0 1 272.595 126.062A21 21 0 0 0 287.801 135.029A13 13 0 0 0 288.927 143.984A144 144 0 0 1 299.755 171.296A13 13 0 0 1 292.059 186.904A55 55 0 0 0 258.06 246.304A34 34 0 0 0 261.799 257.407A233 233 0 0 1 294.454 275.877A55 55 0 0 1 265.891 277.525A89 89 0 0 0 159.008 357.636A178 178 0 0 0 358.503 194.292A144 144 0 0 1 302.398 274.936Z"/>
+            <path id="letters" d="M413.979 225.507L468.957 225.507L468.957 204.562L434.923 204.562L434.923 136.493L413.979 136.493ZM523.936 225.507L546.359 225.507L551.364 212.416L585.521 212.416L590.526 225.507L612.949 225.507L578.915 136.493L557.971 136.493ZM559.372 191.472L568.443 167.75L577.513 191.472ZM749.5 154.07A45.816 45.816 0 1 0 749.5 207.93L732.556 195.619A24.871 24.871 0 1 1 732.556 166.381ZM825.423 136.493L804.479 136.493L804.479 182.309A44.507 44.507 0 0 0 893.492 182.309L893.492 136.493L872.548 136.493L872.548 182.309A23.562 23.562 0 0 1 825.423 182.309ZM948.471 225.507L969.415 225.507L969.415 165.94L1011.782 225.507L1037.484 225.507L1037.484 136.493L1016.54 136.493L1016.54 196.06L974.172 136.493L948.471 136.493ZM1092.463 225.507L1114.886 225.507L1119.891 212.416L1154.048 212.416L1159.053 225.507L1181.476 225.507L1147.441 136.493L1126.497 136.493ZM1127.899 191.472L1136.969 167.75L1146.04 191.472Z"/>
+            <radialGradient id="lit" cx=".34" cy=".3" r=".9">
+                <stop offset="0" stop-color="#FFFFFF"/>
+                <stop offset="1" stop-color="#E4E6EA"/>
+            </radialGradient>
+            <filter id="press" x="-10%" y="-10%" width="120%" height="120%">
+                <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="11"/>
+                <feDisplacementMap in="SourceGraphic" scale="2.4" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+            <mask id="carve" maskUnits="userSpaceOnUse" x="0" y="0" width="72" height="72">
+                <rect width="72" height="72" fill="#FFFFFF"/>
+                <text x="36" y="36" fill="#000000" font-size="42" text-anchor="middle" dominant-baseline="central">間</text>
+            </mask>
+        </defs>
+    </svg>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="bar">
+        <div class="frame bar-inner">
+            <a class="brand" href="./" aria-label="lacuna">
+                <svg viewBox="0 0 1285 362" aria-hidden="true"><use href="#mark"/><use href="#letters" x="100"/></svg>
+            </a>
+            <a class="version" id="version" href="https://github.com/braycarlson/lacuna/releases/tag/v0.1.0">v0.1.0</a>
+            <nav aria-label="Project">
+                <a href="https://github.com/braycarlson/lacuna">GitHub</a>
+                <a href="https://github.com/braycarlson/lacuna/releases">Releases</a>
+            </nav>
+        </div>
+    </header>
+    <main id="main">
+        <section class="hero" id="hero" aria-labelledby="hero-title">
+            <div class="sky dusk" aria-hidden="true">
+                <i class="haze" style="--top: 58%; --height: 30%; --alpha: 0.045; --period: 46s; --delay: -27s; --reach: 64px"></i>
+                <i class="haze" style="--top: 70%; --height: 24%; --alpha: 0.035; --period: 38s; --delay: -11s; --reach: -48px"></i>
+            </div>
+            <div class="frame hero-inner">
+                <div class="hero-copy">
+                    <h1 id="hero-title"><span class="line">Write it in Zig.</span> <span class="line">Import it from Python.</span></h1>
+                    <p class="lede">A library for CPython extension modules in Zig. A module is a plain Zig declaration of functions, classes, and enums, and the conversions to and from Python are derived at compile time.</p>
+                    <div class="actions">
+                        <a class="button primary" href="#start">Get started</a>
+                        <a class="button" href="https://github.com/braycarlson/lacuna">View on GitHub</a>
+                    </div>
+                </div>
+                <div class="moon" aria-hidden="true">
+                    <div class="rise">
+                        <i class="halo"></i>
+                        <svg viewBox="0 0 362 362"><circle cx="181" cy="181" r="178" fill="#0B0C0F"/><use href="#mark" fill="url(#lit)"/></svg>
+                    </div>
+                    <div class="signature">
+                        <p class="inscription" lang="ja">ラクナ</p>
+                        <svg class="seal" viewBox="0 0 72 72"><g filter="url(#press)"><rect x="5" y="5" width="62" height="62" rx="5" fill="currentColor" mask="url(#carve)"/></g></svg>
+                    </div>
+                </div>
+            </div>
+            <a class="cue" href="#overview">Scroll</a>
+        </section>
+        <section class="section" id="overview" aria-labelledby="overview-title">
+            <div class="frame overview-head">
+                <div class="tategaki reveal" aria-hidden="true">
+                    <p class="tategaki-title" lang="ja">宣言</p>
+                    <p class="tategaki-reading">Declaration</p>
+                </div>
+                <div class="overview-copy">
+                    <h2 class="reveal" id="overview-title" style="--stagger: 1">The build does the rest.</h2>
+                    <p class="reveal" style="--stagger: 2">The library fills the role that PyO3 and maturin fill for Rust. Its build backend writes the <code>.pyi</code> stub from the declaration, so the signatures that type checkers see never drift from the code. Each wheel carries the stub, <code>py.typed</code>, a CycloneDX SBOM, and the license.</p>
+                    <p class="reveal" style="--stagger: 3">The <code>lacuna</code> command creates, builds, and publishes a project, and <code>lacuna develop</code> installs it in editable mode. The release workflow that <code>lacuna new</code> writes cross-compiles each wheel on a single Ubuntu runner. The wheels cover Linux, macOS, Windows, Android, iOS, and Emscripten, and free-threaded wheels ship beside the stable ABI ones.</p>
+                </div>
+            </div>
+        </section>
+        <section class="section" id="module" aria-labelledby="module-title">
+            <span class="watermark" lang="ja" aria-hidden="true">面</span>
+            <div class="frame">
+                <header class="head wide">
+                    <p class="marker reveal"><span class="numeral" aria-hidden="true">第一</span><span class="label">Module</span></p>
+                    <h2 class="reveal" id="module-title" style="--stagger: 1">A module is a declaration.</h2>
+                    <div class="head-copy reveal" style="--stagger: 2">
+                        <p>This module parses durations such as <code>1h30m</code> into a <code>timedelta</code>. Each public function becomes a Python function, each field of its arguments struct a parameter, and each error in its error set an exception under the module's <code>Error</code> class.</p>
+                        <p>An error with a name from Zig's standard library keeps its meaning: <code>error.Overflow</code> also subclasses <code>OverflowError</code>, and <code>error.InvalidCharacter</code> subclasses <code>ValueError</code>. The <code>Messages</code> namespace supplies the docstring of each exception in the stub and the text it is raised with.</p>
+                        <p class="hint">Point at a name in either file to follow the thread to its counterpart.</p>
+                    </div>
+                </header>
+                <div class="pair reveal" id="pair" style="--stagger: 3">
+                    <svg class="thread loose" aria-hidden="true"><path pathLength="1"/><circle class="knot" r="2.5"/><circle class="knot" r="2.5"/></svg>
+                    <figure class="panel">
+                        <figcaption class="panel-head">src/root.zig</figcaption>
+                        <pre><code><span class="kr">const</span> std <span class="o">=</span> <span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span>
+
+<span class="kr">const</span> lacuna <span class="o">=</span> <span class="nb">@import</span><span class="p">(</span><span class="s">"lacuna"</span><span class="p">);</span>
+
+<span class="kr">const</span> assert <span class="o">=</span> std<span class="p">.</span>debug<span class="p">.</span>assert<span class="p">;</span>
+
+<span class="kr">pub</span> <span class="kr">const</span> module<span class="o">:</span> lacuna<span class="p">.</span>Module <span class="o">=</span> <span class="p">.{</span>
+    <span class="p">.</span>name <span class="o">=</span> <span class="link" data-link="name"><span class="s">"duration"</span></span><span class="p">,</span>
+    <span class="p">.</span>doc <span class="o">=</span> <span class="s">"Parse human-readable durations."</span><span class="p">,</span>
+    <span class="p">.</span>functions <span class="o">=</span> Functions<span class="p">,</span>
+    <span class="p">.</span>messages <span class="o">=</span> Messages<span class="p">,</span>
+    <span class="p">.</span>thread_safe <span class="o">=</span> <span class="kc">true</span><span class="p">,</span>
+<span class="p">};</span>
+
+<span class="kr">const</span> Error <span class="o">=</span> std<span class="p">.</span>fmt<span class="p">.</span>ParseIntError<span class="p">;</span>
+<span class="kr">const</span> digits <span class="o">=</span> <span class="s">"0123456789"</span><span class="p">;</span>
+
+<span class="kr">const</span> units <span class="o">=</span> std<span class="p">.</span>StaticStringMap<span class="p">(</span><span class="kt">i64</span><span class="p">).</span>initComptime<span class="p">(.{</span>
+    <span class="p">.{</span> <span class="s">"d"</span><span class="p">,</span> std<span class="p">.</span>time<span class="p">.</span>us_per_day <span class="p">},</span>
+    <span class="p">.{</span> <span class="s">"h"</span><span class="p">,</span> std<span class="p">.</span>time<span class="p">.</span>us_per_hour <span class="p">},</span>
+    <span class="p">.{</span> <span class="s">"m"</span><span class="p">,</span> std<span class="p">.</span>time<span class="p">.</span>us_per_min <span class="p">},</span>
+    <span class="p">.{</span> <span class="s">"s"</span><span class="p">,</span> std<span class="p">.</span>time<span class="p">.</span>us_per_s <span class="p">},</span>
+    <span class="p">.{</span> <span class="s">"ms"</span><span class="p">,</span> std<span class="p">.</span>time<span class="p">.</span>us_per_ms <span class="p">},</span>
+    <span class="p">.{</span> <span class="s">"us"</span><span class="p">,</span> <span class="mi">1</span> <span class="p">},</span>
+<span class="p">});</span>
+
+<span class="kr">const</span> Functions <span class="o">=</span> <span class="k">struct</span> <span class="p">{</span>
+    <span class="kr">pub</span> <span class="kr">const</span> docs <span class="o">=</span> <span class="p">.{</span> <span class="p">.</span>parse <span class="o">=</span> <span class="link" data-link="doc"><span class="s">"Parse a duration such as 1h30m."</span></span> <span class="p">};</span>
+
+    <span class="kr">pub</span> <span class="k">fn</span> <span class="link" data-link="parse"><span class="nf">parse</span></span><span class="p">(</span>arguments<span class="o">:</span> <span class="k">struct</span> <span class="p">{</span> <span class="link" data-link="text">text<span class="o">:</span> <span class="p">[]</span><span class="kr">const</span> <span class="kt">u8</span></span> <span class="p">})</span> Error<span class="o">!</span><span class="link" data-link="result">lacuna<span class="p">.</span>Duration</span> <span class="p">{</span>
+        <span class="kr">var</span> rest <span class="o">=</span> arguments<span class="p">.</span>text<span class="p">;</span>
+        <span class="kr">var</span> total<span class="o">:</span> <span class="kt">i64</span> <span class="o">=</span> <span class="mi">0</span><span class="p">;</span>
+
+        <span class="k">for</span> <span class="p">(</span><span class="mi">0</span><span class="p">..</span>arguments<span class="p">.</span>text<span class="p">.</span>len<span class="p">)</span> <span class="o">|</span>_<span class="o">|</span> <span class="p">{</span>
+            <span class="kr">const</span> split <span class="o">=</span> std<span class="p">.</span>mem<span class="p">.</span>findNone<span class="p">(</span><span class="kt">u8</span><span class="p">,</span> rest<span class="p">,</span> digits<span class="p">)</span> <span class="k">orelse</span> rest<span class="p">.</span>len<span class="p">;</span>
+            <span class="kr">const</span> count <span class="o">=</span> <span class="k">try</span> std<span class="p">.</span>fmt<span class="p">.</span>parseInt<span class="p">(</span><span class="kt">i64</span><span class="p">,</span> rest<span class="p">[</span><span class="mi">0</span><span class="p">..</span>split<span class="p">],</span> <span class="mi">10</span><span class="p">);</span>
+
+            assert<span class="p">(</span>split <span class="o">&gt;</span> <span class="mi">0</span><span class="p">);</span>
+            assert<span class="p">(</span>count <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">);</span>
+
+            <span class="kr">const</span> tail <span class="o">=</span> rest<span class="p">[</span>split<span class="p">..];</span>
+            <span class="kr">const</span> size <span class="o">=</span> std<span class="p">.</span>mem<span class="p">.</span>findAny<span class="p">(</span><span class="kt">u8</span><span class="p">,</span> tail<span class="p">,</span> digits<span class="p">)</span> <span class="k">orelse</span> tail<span class="p">.</span>len<span class="p">;</span>
+            <span class="kr">const</span> scale <span class="o">=</span> units<span class="p">.</span>get<span class="p">(</span>tail<span class="p">[</span><span class="mi">0</span><span class="p">..</span>size<span class="p">])</span> <span class="k">orelse</span> <span class="k">break</span><span class="p">;</span>
+            <span class="kr">const</span> part <span class="o">=</span> <span class="k">try</span> std<span class="p">.</span>math<span class="p">.</span>mul<span class="p">(</span><span class="kt">i64</span><span class="p">,</span> count<span class="p">,</span> scale<span class="p">);</span>
+            total <span class="o">=</span> <span class="k">try</span> std<span class="p">.</span>math<span class="p">.</span>add<span class="p">(</span><span class="kt">i64</span><span class="p">,</span> total<span class="p">,</span> part<span class="p">);</span>
+            rest <span class="o">=</span> tail<span class="p">[</span>size<span class="p">..];</span>
+
+            <span class="k">if</span> <span class="p">(</span>rest<span class="p">.</span>len <span class="o">==</span> <span class="mi">0</span><span class="p">)</span> <span class="k">return</span> <span class="p">.{</span> <span class="p">.</span>microseconds <span class="o">=</span> total <span class="p">};</span>
+        <span class="p">}</span>
+
+        <span class="k">return</span> <span class="k">error</span><span class="p">.</span>InvalidCharacter<span class="p">;</span>
+    <span class="p">}</span>
+<span class="p">};</span>
+
+<span class="kr">const</span> Messages <span class="o">=</span> <span class="k">struct</span> <span class="p">{</span>
+    <span class="kr">pub</span> <span class="k">fn</span> <span class="nf">message</span><span class="p">(</span>err<span class="o">:</span> Error<span class="p">)</span> <span class="p">[]</span><span class="kr">const</span> <span class="kt">u8</span> <span class="p">{</span>
+        <span class="k">return</span> <span class="k">switch</span> <span class="p">(</span>err<span class="p">)</span> <span class="p">{</span>
+            <span class="k">error</span><span class="p">.</span><span class="link" data-link="invalid">InvalidCharacter</span> <span class="o">=&gt;</span> <span class="link" data-link="invalid"><span class="s">"expected a duration such as 1h30m"</span></span><span class="p">,</span>
+            <span class="k">error</span><span class="p">.</span><span class="link" data-link="overflow">Overflow</span> <span class="o">=&gt;</span> <span class="link" data-link="overflow"><span class="s">"the duration exceeds 2**63 - 1 microseconds"</span></span><span class="p">,</span>
+        <span class="p">};</span>
+    <span class="p">}</span>
+<span class="p">};</span></code></pre>
+                    </figure>
+                    <figure class="panel">
+                        <figcaption class="panel-head"><span><span class="link" data-link="name">duration</span>/__init__.pyi</span></figcaption>
+                        <pre><code><span class="k">import</span> datetime <span class="k">as</span> _datetime
+
+
+<span class="k">class</span> <span class="nc">Error</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+    <span class="sd">"""The base of every exception that duration raises."""</span>
+
+<span class="k">class</span> <span class="link" data-link="overflow"><span class="nc">Overflow</span></span><span class="p">(</span>Error<span class="p">,</span> <span class="ne">OverflowError</span><span class="p">):</span>
+    <span class="link" data-link="overflow"><span class="sd">"""the duration exceeds 2**63 - 1 microseconds"""</span></span>
+
+<span class="k">class</span> <span class="link" data-link="invalid"><span class="nc">InvalidCharacter</span></span><span class="p">(</span>Error<span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+    <span class="link" data-link="invalid"><span class="sd">"""expected a duration such as 1h30m"""</span></span>
+
+<span class="k">def</span> <span class="link" data-link="parse"><span class="nf">parse</span></span><span class="p">(</span><span class="link" data-link="text">text<span class="p">:</span> <span class="nb">str</span></span><span class="p">)</span> <span class="link" data-link="result"><span class="o">-&gt;</span> _datetime<span class="o">.</span>timedelta</span><span class="p">:</span>
+    <span class="link" data-link="doc"><span class="sd">"""Parse a duration such as 1h30m."""</span></span></code></pre>
+                    </figure>
+                </div>
+            </div>
+        </section>
+        <section class="section" id="call" aria-labelledby="call-title">
+            <span class="watermark left" lang="ja" aria-hidden="true">問</span>
+            <div class="frame split">
+                <header class="head">
+                    <p class="marker reveal"><span class="numeral" aria-hidden="true">第二</span><span class="label">Console</span></p>
+                    <h2 class="reveal" id="call-title" style="--stagger: 1">Call it from Python.</h2>
+                    <div class="head-copy reveal" style="--stagger: 2">
+                        <p>The console replays a session recorded against the duration module, then parses your text the way the Zig source does. Each number takes a unit of <code>d</code>, <code>h</code>, <code>m</code>, <code>s</code>, <code>ms</code>, or <code>us</code>. Any other text raises <code>duration.InvalidCharacter</code>, and a duration longer than 2**63 - 1 microseconds raises <code>duration.Overflow</code>.</p>
+                    </div>
+                </header>
+                <div class="console reveal" id="console" style="--stagger: 3">
+                    <div class="panel-head">
+                        <span>python</span>
+                        <button type="button" class="again" id="again">Replay</button>
+                    </div>
+                    <ol class="transcript" id="transcript" aria-label="Python session">
+                        <li data-kind="in">import duration</li>
+                        <li data-kind="in">duration.parse('1h30m')</li>
+                        <li data-kind="out">datetime.timedelta(seconds=5400)</li>
+                        <li data-kind="in">duration.parse('2d12h')</li>
+                        <li data-kind="out">datetime.timedelta(days=2, seconds=43200)</li>
+                        <li data-kind="in">duration.parse('250ms')</li>
+                        <li data-kind="out">datetime.timedelta(microseconds=250000)</li>
+                        <li data-kind="in">duration.parse('1.5h')</li>
+                        <li data-kind="err">Traceback (most recent call last):</li>
+                        <li data-kind="err">  ...</li>
+                        <li data-kind="exc">duration.InvalidCharacter: expected a duration such as 1h30m</li>
+                        <li data-kind="in">duration.parse('1000000000d')</li>
+                        <li data-kind="err">Traceback (most recent call last):</li>
+                        <li data-kind="err">  ...</li>
+                        <li data-kind="exc">duration.Overflow: the duration exceeds 2**63 - 1 microseconds</li>
+                    </ol>
+                    <form class="prompt" id="prompt">
+                        <span class="prompt-mark" aria-hidden="true">&gt;&gt;&gt;</span>
+                        <span aria-hidden="true">duration.parse('</span>
+                        <input id="text" name="text" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="40" value="45m30s" aria-label="The text to parse, such as 1h30m">
+                        <span aria-hidden="true">')</span>
+                        <button type="submit" class="run">Run</button>
+                    </form>
+                    <p class="visually-hidden" id="result" aria-live="polite"></p>
+                </div>
+            </div>
+        </section>
+        <section class="section" id="types" aria-labelledby="types-title">
+            <span class="watermark" lang="ja" aria-hidden="true">形</span>
+            <div class="frame">
+                <header class="head wide">
+                    <p class="marker reveal"><span class="numeral" aria-hidden="true">第三</span><span class="label">Types</span></p>
+                    <h2 class="reveal" id="types-title" style="--stagger: 1">Each declaration keeps its shape.</h2>
+                    <div class="head-copy reveal" style="--stagger: 2">
+                        <p>The conversions come from the Zig types, so a declaration needs no glue code. These four come from the sample example and the stub it generates.</p>
+                    </div>
+                </header>
+                <div class="forms reveal" style="--stagger: 3">
+                    <div class="tabs" role="tablist" aria-label="Declarations">
+                        <button type="button" role="tab" id="tab-enum" aria-controls="form-enum" aria-selected="true">Enum<span class="ja" lang="ja" aria-hidden="true">列挙型</span></button>
+                        <button type="button" role="tab" id="tab-union" aria-controls="form-union" aria-selected="false" tabindex="-1">Tagged union<span class="ja" lang="ja" aria-hidden="true">タグ付き共用体</span></button>
+                        <button type="button" role="tab" id="tab-struct" aria-controls="form-struct" aria-selected="false" tabindex="-1">Struct<span class="ja" lang="ja" aria-hidden="true">構造体</span></button>
+                        <button type="button" role="tab" id="tab-coroutine" aria-controls="form-coroutine" aria-selected="false" tabindex="-1">Coroutine<span class="ja" lang="ja" aria-hidden="true">コルーチン</span></button>
+                    </div>
+                    <div class="form shown" role="tabpanel" id="form-enum" aria-labelledby="tab-enum">
+                        <div class="form-copy">
+                            <h3>An enum</h3>
+                            <p>The members become an <code>IntEnum</code>, and the doc constant becomes its docstring.</p>
+                        </div>
+                        <div class="form-code">
+                            <figure class="panel">
+                                <figcaption class="panel-head">examples/sample.zig</figcaption>
+                                <pre><code><span class="kr">pub</span> <span class="kr">const</span> Mode <span class="o">=</span> <span class="k">enum</span> <span class="p">{</span>
+    fast<span class="p">,</span>
+    exact<span class="p">,</span>
+
+    <span class="kr">pub</span> <span class="kr">const</span> doc <span class="o">=</span> <span class="s">"How carefully to compute."</span><span class="p">;</span>
+<span class="p">};</span></code></pre>
+                            </figure>
+                            <figure class="panel">
+                                <figcaption class="panel-head">sample/__init__.pyi</figcaption>
+                                <pre><code><span class="k">class</span> <span class="nc">Mode</span><span class="p">(</span>_enum<span class="o">.</span>IntEnum<span class="p">):</span>
+    <span class="sd">"""How carefully to compute."""</span>
+    fast <span class="o">=</span> <span class="mi">0</span>
+    exact <span class="o">=</span> <span class="mi">1</span></code></pre>
+                            </figure>
+                        </div>
+                    </div>
+                    <div class="form" role="tabpanel" id="form-union" aria-labelledby="tab-union">
+                        <div class="form-copy">
+                            <h3>A tagged union</h3>
+                            <p>Each variant becomes a class with match arguments, so a <code>match</code> statement takes a value apart by variant.</p>
+                        </div>
+                        <div class="form-code">
+                            <figure class="panel">
+                                <figcaption class="panel-head">examples/sample.zig</figcaption>
+                                <pre><code><span class="kr">pub</span> <span class="kr">const</span> Shape <span class="o">=</span> <span class="k">union</span><span class="p">(</span><span class="k">enum</span><span class="p">)</span> <span class="p">{</span>
+    circle<span class="o">:</span> <span class="k">struct</span> <span class="p">{</span> radius<span class="o">:</span> <span class="kt">f64</span> <span class="p">},</span>
+    square<span class="o">:</span> <span class="k">struct</span> <span class="p">{</span> side<span class="o">:</span> <span class="kt">f64</span> <span class="p">},</span>
+    empty<span class="o">:</span> <span class="kt">void</span><span class="p">,</span>
+
+    <span class="kr">pub</span> <span class="kr">const</span> doc <span class="o">=</span> <span class="s">"A shape that Python matches on by variant."</span><span class="p">;</span>
+<span class="p">};</span></code></pre>
+                            </figure>
+                            <figure class="panel">
+                                <figcaption class="panel-head">python</figcaption>
+                                <pre><code><span class="gp">&gt;&gt;&gt; </span>shape <span class="o">=</span> sample<span class="o">.</span>Shape<span class="o">.</span>Circle<span class="p">(</span>radius<span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">match</span> shape<span class="p">:</span>
+<span class="gp">... </span>    <span class="k">case</span> sample<span class="o">.</span>Shape<span class="o">.</span>Circle<span class="p">(</span>radius<span class="p">):</span>
+<span class="gp">... </span>        <span class="nb">print</span><span class="p">(</span>radius<span class="p">)</span>
+<span class="gp">...</span>
+<span class="go">2.0</span>
+<span class="gp">&gt;&gt;&gt; </span>sample<span class="o">.</span>shape_area<span class="p">(</span>sample<span class="o">.</span>Shape<span class="o">.</span>Square<span class="p">(</span>side<span class="o">=</span><span class="mf">3.0</span><span class="p">))</span>
+<span class="go">9.0</span></code></pre>
+                            </figure>
+                        </div>
+                    </div>
+                    <div class="form" role="tabpanel" id="form-struct" aria-labelledby="tab-struct">
+                        <div class="form-copy">
+                            <h3>A struct with fields</h3>
+                            <p>The struct becomes a final class, and each listed field becomes a property with the access it names.</p>
+                        </div>
+                        <div class="form-code">
+                            <figure class="panel">
+                                <figcaption class="panel-head">examples/sample.zig</figcaption>
+                                <pre><code><span class="kr">pub</span> <span class="kr">const</span> Vector <span class="o">=</span> <span class="k">struct</span> <span class="p">{</span>
+    horizontal<span class="o">:</span> <span class="kt">f64</span><span class="p">,</span>
+    vertical<span class="o">:</span> <span class="kt">f64</span><span class="p">,</span>
+
+    <span class="kr">pub</span> <span class="kr">const</span> fields <span class="o">=</span> <span class="p">.{</span> <span class="p">.</span>horizontal <span class="o">=</span> <span class="p">.</span>read_write<span class="p">,</span> <span class="p">.</span>vertical <span class="o">=</span> <span class="p">.</span>read_write <span class="p">};</span>
+<span class="p">};</span></code></pre>
+                            </figure>
+                            <figure class="panel">
+                                <figcaption class="panel-head">sample/__init__.pyi</figcaption>
+                                <pre><code><span class="nd">@final</span>
+<span class="k">class</span> <span class="nc">Vector</span><span class="p">:</span>
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">horizontal</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span> <span class="o">...</span>
+    <span class="nd">@horizontal</span><span class="o">.</span>setter
+    <span class="k">def</span> <span class="nf">horizontal</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> value<span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">vertical</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span> <span class="o">...</span>
+    <span class="nd">@vertical</span><span class="o">.</span>setter
+    <span class="k">def</span> <span class="nf">vertical</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> value<span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span></code></pre>
+                            </figure>
+                        </div>
+                    </div>
+                    <div class="form" role="tabpanel" id="form-coroutine" aria-labelledby="tab-coroutine">
+                        <div class="form-copy">
+                            <h3>A function that takes a Cancellation</h3>
+                            <p>The function is listed under <code>coroutines</code>, so Python sees an <code>async def</code> that runs off the event loop. A cancelled task sets its <code>Cancellation</code>, and the loop returns at its next check.</p>
+                        </div>
+                        <div class="form-code">
+                            <figure class="panel">
+                                <figcaption class="panel-head">examples/sample.zig</figcaption>
+                                <pre><code><span class="kr">pub</span> <span class="k">fn</span> spin<span class="p">(</span>cancellation<span class="o">:</span> lacuna<span class="p">.</span>Cancellation<span class="p">,</span> arguments<span class="o">:</span> <span class="k">struct</span> <span class="p">{</span> rounds<span class="o">:</span> <span class="kt">u32</span> <span class="p">})</span> <span class="kt">u32</span> <span class="p">{</span>
+    <span class="k">for</span> <span class="p">(</span><span class="mi">0</span><span class="p">..</span>arguments<span class="p">.</span>rounds<span class="p">)</span> <span class="o">|</span>round<span class="o">|</span> <span class="p">{</span>
+        <span class="k">if</span> <span class="p">(</span>cancellation<span class="p">.</span>requested<span class="p">())</span> <span class="k">return</span> <span class="nb">@intCast</span><span class="p">(</span>round<span class="p">);</span>
+
+        <span class="k">for</span> <span class="p">(</span><span class="mi">0</span><span class="p">..</span>spins_per_round<span class="p">)</span> <span class="o">|</span>_<span class="o">|</span> std<span class="p">.</span>atomic<span class="p">.</span>spinLoopHint<span class="p">();</span>
+    <span class="p">}</span>
+
+    <span class="k">return</span> arguments<span class="p">.</span>rounds<span class="p">;</span>
+<span class="p">}</span></code></pre>
+                            </figure>
+                            <figure class="panel">
+                                <figcaption class="panel-head">python -m asyncio</figcaption>
+                                <pre><code><span class="gp">&gt;&gt;&gt; </span>task <span class="o">=</span> asyncio<span class="o">.</span>ensure_future<span class="p">(</span>sample<span class="o">.</span>spin<span class="p">(</span><span class="mi">10</span><span class="o">**</span><span class="mi">9</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span>task<span class="o">.</span>cancel<span class="p">()</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">await</span> sample<span class="o">.</span>spin<span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="go">3</span></code></pre>
+                            </figure>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section class="section" id="wheels" aria-labelledby="wheels-title">
+            <span class="watermark left" lang="ja" aria-hidden="true">輪</span>
+            <div class="frame split wheels-split">
+                <header class="head sticky">
+                    <p class="marker reveal"><span class="numeral" aria-hidden="true">第四</span><span class="label">Wheels</span></p>
+                    <h2 class="reveal" id="wheels-title" style="--stagger: 1">A wheel for each platform.</h2>
+                    <div class="head-copy reveal" style="--stagger: 2">
+                        <p>The command <code>zig build wheel:hello</code> cross-compiles these 90 wheels for the hello example on one machine. The library builds on Python's limited API, so one abi3 wheel covers each Python version from 3.11 onward.</p>
+                        <p>Each push to the main branch tests the examples on Linux, macOS, and Windows under CPython 3.11 to 3.15, the free-threaded builds, PyPy, and GraalPy. The iOS simulator wheels run in Apple's testbed, and the Emscripten wheels run in Pyodide.</p>
+                        <p class="hint">A white stone is a stable ABI wheel that covers each later version, and a black stone is a wheel for one interpreter version. An empty point is a platform and interpreter pair that the build skips. The CPython 3.14, GraalPy, and universal2 builds are options the example turns on.</p>
+                    </div>
+                    <p class="legend reveal" aria-hidden="true" style="--stagger: 3"><span><i class="white"></i>Stable ABI</span><span><i class="black"></i>One version</span></p>
+                    <p class="tag reveal" id="tag" aria-hidden="true" style="--stagger: 3">Point at a stone to read its file name.</p>
+                </header>
+                <figure class="board-frame reveal" style="--stagger: 2">
+                    <table class="board" id="board">
+                        <caption class="visually-hidden">The wheels that zig build wheel:hello writes, by platform and interpreter</caption>
+                        <thead>
+                            <tr>
+                                <td></td>
+                                <th scope="col"><span>CPython 3.11+ <small>abi3</small></span></th>
+                                <th scope="col"><span>CPython 3.14t</span></th>
+                                <th scope="col"><span>CPython 3.15+ <small>abi3t</small></span></th>
+                                <th scope="col"><span>CPython 3.14</span></th>
+                                <th scope="col"><span>PyPy 3.11</span></th>
+                                <th scope="col"><span>PyPy 3.12</span></th>
+                                <th scope="col"><span>GraalPy 3.13</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="group">
+                                <th scope="rowgroup" colspan="8">Linux, glibc</th>
+                            </tr>
+                            <tr>
+                                <th scope="row">x86_64</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314t-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp315-abi3.abi3t-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-pp311-pypy311_pp80-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-pp312-pypy312_pp80-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-graalpy313-graalpy253_313_native-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"><span class="visually-hidden">Built</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">aarch64</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314t-manylinux_2_17_aarch64.manylinux2014_aarch64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp315-abi3.abi3t-manylinux_2_17_aarch64.manylinux2014_aarch64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-manylinux_2_17_aarch64.manylinux2014_aarch64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-pp311-pypy311_pp80-manylinux_2_17_aarch64.manylinux2014_aarch64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-pp312-pypy312_pp80-manylinux_2_17_aarch64.manylinux2014_aarch64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-graalpy313-graalpy253_313_native-manylinux_2_17_aarch64.manylinux2014_aarch64.whl"><span class="visually-hidden">Built</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">i686</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-manylinux_2_17_i686.manylinux2014_i686.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-manylinux_2_17_i686.manylinux2014_i686.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">armv7l</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-manylinux_2_31_armv7l.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-manylinux_2_31_armv7l.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">ppc64le</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-manylinux_2_19_ppc64le.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314t-manylinux_2_19_ppc64le.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp315-abi3.abi3t-manylinux_2_19_ppc64le.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-manylinux_2_19_ppc64le.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">s390x</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-manylinux_2_17_s390x.manylinux2014_s390x.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314t-manylinux_2_17_s390x.manylinux2014_s390x.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp315-abi3.abi3t-manylinux_2_17_s390x.manylinux2014_s390x.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-manylinux_2_17_s390x.manylinux2014_s390x.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">riscv64</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-manylinux_2_31_riscv64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314t-manylinux_2_31_riscv64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp315-abi3.abi3t-manylinux_2_31_riscv64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-manylinux_2_31_riscv64.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                        </tbody>
+                        <tbody>
+                            <tr class="group">
+                                <th scope="rowgroup" colspan="8">Linux, musl</th>
+                            </tr>
+                            <tr>
+                                <th scope="row">x86_64</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-musllinux_1_2_x86_64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314t-musllinux_1_2_x86_64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp315-abi3.abi3t-musllinux_1_2_x86_64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-musllinux_1_2_x86_64.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">aarch64</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-musllinux_1_2_aarch64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314t-musllinux_1_2_aarch64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp315-abi3.abi3t-musllinux_1_2_aarch64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-musllinux_1_2_aarch64.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">i686</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-musllinux_1_2_i686.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-musllinux_1_2_i686.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">armv7l</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-musllinux_1_2_armv7l.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-musllinux_1_2_armv7l.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">ppc64le</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-musllinux_1_2_ppc64le.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314t-musllinux_1_2_ppc64le.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp315-abi3.abi3t-musllinux_1_2_ppc64le.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-musllinux_1_2_ppc64le.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">s390x</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-musllinux_1_2_s390x.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314t-musllinux_1_2_s390x.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp315-abi3.abi3t-musllinux_1_2_s390x.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-musllinux_1_2_s390x.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">riscv64</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-musllinux_1_2_riscv64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314t-musllinux_1_2_riscv64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp315-abi3.abi3t-musllinux_1_2_riscv64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-musllinux_1_2_riscv64.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                        </tbody>
+                        <tbody>
+                            <tr class="group">
+                                <th scope="rowgroup" colspan="8">Windows</th>
+                            </tr>
+                            <tr>
+                                <th scope="row">amd64</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-win_amd64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314t-win_amd64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp315-abi3.abi3t-win_amd64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-win_amd64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-pp311-pypy311_pp80-win_amd64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-pp312-pypy312_pp80-win_amd64.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">arm64</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-win_arm64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314t-win_arm64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp315-abi3.abi3t-win_arm64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-win_arm64.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">x86</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-win32.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-win32.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                        </tbody>
+                        <tbody>
+                            <tr class="group">
+                                <th scope="rowgroup" colspan="8">macOS</th>
+                            </tr>
+                            <tr>
+                                <th scope="row">x86_64</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-macosx_11_0_x86_64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314t-macosx_11_0_x86_64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp315-abi3.abi3t-macosx_11_0_x86_64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-macosx_11_0_x86_64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-pp311-pypy311_pp80-macosx_11_0_x86_64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-pp312-pypy312_pp80-macosx_11_0_x86_64.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">arm64</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-macosx_11_0_arm64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314t-macosx_11_0_arm64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp315-abi3.abi3t-macosx_11_0_arm64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-macosx_11_0_arm64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-pp311-pypy311_pp80-macosx_11_0_arm64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-pp312-pypy312_pp80-macosx_11_0_arm64.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-graalpy313-graalpy253_313_native-macosx_11_0_arm64.whl"><span class="visually-hidden">Built</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">universal2</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-macosx_11_0_universal2.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314t-macosx_11_0_universal2.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp315-abi3.abi3t-macosx_11_0_universal2.whl"><span class="visually-hidden">Built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-macosx_11_0_universal2.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                        </tbody>
+                        <tbody>
+                            <tr class="group">
+                                <th scope="rowgroup" colspan="8">iOS</th>
+                            </tr>
+                            <tr>
+                                <th scope="row">arm64</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-ios_13_0_arm64_iphoneos.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">arm64 simulator</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-ios_13_0_arm64_iphonesimulator.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">x86_64 simulator</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-ios_13_0_x86_64_iphonesimulator.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                        </tbody>
+                        <tbody>
+                            <tr class="group">
+                                <th scope="rowgroup" colspan="8">Android</th>
+                            </tr>
+                            <tr>
+                                <th scope="row">arm64_v8a</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-android_29_arm64_v8a.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row">x86_64</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-android_29_x86_64.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                        </tbody>
+                        <tbody>
+                            <tr class="group">
+                                <th scope="rowgroup" colspan="8">Emscripten</th>
+                            </tr>
+                            <tr>
+                                <th scope="row">wasm32</th>
+                                <td data-wheel="hello-0.1.0-cp311-abi3-pyemscripten_2026_0_wasm32.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td data-wheel="hello-0.1.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl"><span class="visually-hidden">Built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                                <td><span class="visually-hidden">Not built</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </figure>
+            </div>
+        </section>
+        <section class="section" id="start" aria-labelledby="start-title">
+            <span class="watermark" lang="ja" aria-hidden="true">道</span>
+            <div class="frame">
+                <header class="head wide">
+                    <p class="marker reveal"><span class="numeral" aria-hidden="true">第五</span><span class="label">Start</span></p>
+                    <h2 class="reveal" id="start-title" style="--stagger: 1">Get started.</h2>
+                    <div class="head-copy reveal" style="--stagger: 2">
+                        <p>The library needs Zig 0.17.1 and uv. The build backend comes from the repository, so the first step clones it.</p>
+                    </div>
+                </header>
+                <ol class="steps" id="walk">
+                    <li class="step reveal">
+                        <span class="step-number" aria-hidden="true">一</span>
+                        <div class="step-copy">
+                            <h3>Build the backend</h3>
+                            <p>The backend wheel lands in <code>zig-out/backend</code>, and it carries the <code>lacuna</code> command.</p>
+                        </div>
+                        <figure class="panel">
+                            <div class="panel-head">
+                                <span>Terminal</span>
+                                <button type="button" class="copy" data-copy="step-backend">Copy</button>
+                            </div>
+                            <pre><code id="step-backend">git clone https://github.com/braycarlson/lacuna
+cd lacuna
+zig build backend</code></pre>
+                        </figure>
+                    </li>
+                    <li class="step reveal">
+                        <span class="step-number" aria-hidden="true">二</span>
+                        <div class="step-copy">
+                            <h3>Create a project</h3>
+                            <p>The new project holds a module in <code>src/root.zig</code>, a test, a release workflow, and a vendored copy of the library.</p>
+                        </div>
+                        <figure class="panel">
+                            <div class="panel-head">
+                                <span>Terminal</span>
+                                <button type="button" class="copy" data-copy="step-new">Copy</button>
+                            </div>
+                            <pre><code id="step-new">uvx --from zig-out/backend/lacuna_build-*.whl lacuna new ../greeter</code></pre>
+                        </figure>
+                    </li>
+                    <li class="step reveal">
+                        <span class="step-number" aria-hidden="true">三</span>
+                        <div class="step-copy">
+                            <h3>Build it in place</h3>
+                            <p>The develop command installs the module into the virtual environment, and <code>zig build develop:greeter</code> refreshes it after an edit. The publish command uploads the wheel and the sdist through <code>uv publish</code>.</p>
+                        </div>
+                        <figure class="panel">
+                            <div class="panel-head">
+                                <span>Terminal</span>
+                                <button type="button" class="copy" data-copy="step-develop">Copy</button>
+                            </div>
+                            <pre><code id="step-develop">cd ../greeter
+uv venv
+source .venv/bin/activate
+uv pip install ../lacuna/zig-out/backend/lacuna_build-*.whl pytest
+lacuna develop
+python -m pytest</code></pre>
+                        </figure>
+                    </li>
+                </ol>
+                <p class="visually-hidden" id="announcer" aria-live="polite"></p>
+            </div>
+        </section>
+    </main>
+    <footer class="foot">
+        <a class="foot-brand" href="./" aria-label="lacuna">
+            <svg viewBox="0 0 362 362" aria-hidden="true"><use href="#mark"/></svg>
+        </a>
+        <div class="frame foot-base">
+            <svg class="foot-word" viewBox="413 136 769 90" aria-hidden="true"><use href="#letters"/></svg>
+            <nav aria-label="Project links">
+                <a href="https://github.com/braycarlson/lacuna">GitHub</a>
+                <a href="https://github.com/braycarlson/lacuna/releases">Releases</a>
+                <a href="https://github.com/braycarlson/lacuna/blob/main/LICENSE">MIT license</a>
+            </nav>
+        </div>
+    </footer>
+    <script>
+        const COPIED_MS = 1600;
+        const DAY_US = 86_400_000_000n;
+        const ESCAPES = new Map([["\t", "\\t"], ["\n", "\\n"], ["\r", "\\r"]]);
+        const GROUP = /^([0-9]*)([^0-9]*)/;
+        const HIDDEN = /[\p{C}\p{Z}]/u;
+        const HOLD_MS = 5200;
+        const I64_MAX = 2n ** 63n - 1n;
+        const INVALID = "duration.InvalidCharacter: expected a duration such as 1h30m";
+        const OUTPUT_MS = 90;
+        const OVERFLOW = "duration.Overflow: the duration exceeds 2**63 - 1 microseconds";
+        const PAUSE_MS = 900;
+        const RELEASE_URL = "https://api.github.com/repos/braycarlson/lacuna/releases/latest";
+        const REVEAL_MS_MAX = 2200;
+        const SECOND_US = 1_000_000n;
+        const STEP_LINE = 0.62;
+        const STONE_MS = 34;
+        const STONE_SEED = 1618;
+        const SURROGATE = /\p{Cs}/u;
+        const THREAD_HOLD_MS = 3200;
+        const THREAD_IDLE_MS = 3600;
+        const THREAD_ORDER = ["parse", "text", "result", "invalid", "overflow", "doc", "name"];
+        const TRANSCRIPT_LINES_MAX = 80;
+        const TYPE_MS = 34;
+
+        const UNITS = new Map([
+            ["d", DAY_US],
+            ["h", 3_600_000_000n],
+            ["m", 60_000_000n],
+            ["s", SECOND_US],
+            ["ms", 1_000n],
+            ["us", 1n],
+        ]);
+
+        const root = document.documentElement;
+        const moving = root.classList.contains("motion");
+        const again = document.getElementById("again");
+        const announcer = document.getElementById("announcer");
+        const board = document.getElementById("board");
+        const consoleBox = document.getElementById("console");
+        const hero = document.getElementById("hero");
+        const pair = document.getElementById("pair");
+        const prompt = document.getElementById("prompt");
+        const result = document.getElementById("result");
+        const tag = document.getElementById("tag");
+        const textField = document.getElementById("text");
+        const transcript = document.getElementById("transcript");
+        const version = document.getElementById("version");
+        const walk = document.getElementById("walk");
+        const knots = [...pair.querySelectorAll(".knot")];
+        const marks = [...walk.querySelectorAll(".step-number")];
+        const panels = [...pair.querySelectorAll(".panel")];
+        const recorded = [...transcript.children].map((item) => ({ kind: item.dataset.kind, text: item.textContent }));
+        const steps = [...walk.querySelectorAll(".step")];
+        const stones = [...board.querySelectorAll("td[data-wheel]")];
+        const tabs = [...document.querySelectorAll('[role="tab"]')];
+        const tagText = tag.textContent;
+        const thread = pair.querySelector(".thread");
+        const sequence = order(stones.length, STONE_SEED);
+        let isAuto = moving;
+        let isSeen = false;
+        let line = 0;
+        let placed = 0;
+        let revealed = false;
+        let threadIndex = 0;
+        let threadKey = "";
+        let threadSeen = false;
+        let threadTimer = 0;
+        let ticking = false;
+        let timer = 0;
+        let typed = 0;
+
+        function append(kind, text) {
+            const item = document.createElement("li");
+
+            item.dataset.kind = kind;
+            item.textContent = text;
+            transcript.append(item);
+
+            while (transcript.children.length > TRANSCRIPT_LINES_MAX) {
+                transcript.firstElementChild.remove();
+            }
+
+            transcript.scrollTop = transcript.scrollHeight;
+
+            return item;
+        }
+
+        function cycle() {
+            tie(THREAD_ORDER[threadIndex]);
+            threadIndex = (threadIndex + 1) % THREAD_ORDER.length;
+            threadTimer = setTimeout(cycle, THREAD_HOLD_MS);
+        }
+
+        function escape(character, quote) {
+            const code = character.codePointAt(0);
+
+            if (character === quote || character === "\\") return `\\${character}`;
+            if (ESCAPES.has(character)) return ESCAPES.get(character);
+            if (character === " " || !HIDDEN.test(character)) return character;
+            if (code <= 0xFF) return `\\x${code.toString(16).padStart(2, "0")}`;
+            if (code <= 0xFFFF) return `\\u${code.toString(16).padStart(4, "0")}`;
+
+            return `\\U${code.toString(16).padStart(8, "0")}`;
+        }
+
+        function lay() {
+            stones[sequence[placed - 1]]?.classList.remove("last");
+            stones[sequence[placed]].classList.add("down", "last");
+            placed += 1;
+
+            if (placed < sequence.length) setTimeout(lay, STONE_MS);
+        }
+
+        function literal(text) {
+            const quote = text.includes("'") && !text.includes('"') ? '"' : "'";
+            const body = [...text].map((character) => escape(character, quote)).join("");
+
+            return `${quote}${body}${quote}`;
+        }
+
+        function locate() {
+            const reach = innerHeight * STEP_LINE;
+            const first = marks[0].getBoundingClientRect();
+            const last = marks[marks.length - 1].getBoundingClientRect();
+            const track = last.top - first.top;
+
+            ticking = false;
+            walk.style.setProperty("--track", `${track}px`);
+            walk.style.setProperty("--fill", `${Math.min(Math.max(reach - first.top - first.height / 2, 0), track)}px`);
+
+            for (const [index, step] of steps.entries()) {
+                const box = marks[index].getBoundingClientRect();
+
+                step.classList.toggle("lit", box.top + box.height / 2 <= reach);
+            }
+        }
+
+        function order(count, seed) {
+            const shuffled = [...Array(count).keys()];
+            let state = seed;
+
+            for (let index = count - 1; index > 0; index -= 1) {
+                state = (state * 48271) % 2147483647;
+                const swap = state % (index + 1);
+                [shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]];
+            }
+
+            return shuffled;
+        }
+
+        function parse(text) {
+            const characters = [...text];
+            const position = characters.findIndex((character) => SURROGATE.test(character));
+            let microseconds = 0n;
+            let rest = text;
+
+            if (position >= 0) {
+                const character = literal(characters[position]);
+
+                return trace(`UnicodeEncodeError: 'utf-8' codec can't encode character ${character} in position ${position}: surrogates not allowed`);
+            }
+
+            if (text === "") return trace(INVALID);
+
+            while (rest !== "") {
+                const [group, digits, unit] = rest.match(GROUP);
+
+                if (digits === "") return trace(INVALID);
+                if (BigInt(digits) > I64_MAX) return trace(OVERFLOW);
+                if (!UNITS.has(unit)) return trace(INVALID);
+
+                microseconds += BigInt(digits) * UNITS.get(unit);
+
+                if (microseconds > I64_MAX) return trace(OVERFLOW);
+
+                rest = rest.slice(group.length);
+            }
+
+            return [{ kind: "out", text: timedelta(microseconds) }];
+        }
+
+        function point(cell) {
+            for (const item of board.querySelectorAll(".lit")) {
+                item.classList.remove("lit");
+            }
+
+            if (cell === null) {
+                tag.textContent = tagText;
+
+                return;
+            }
+
+            const row = cell.parentElement;
+            const column = [...row.querySelectorAll("td")].indexOf(cell);
+
+            cell.classList.add("lit");
+            row.querySelector("th").classList.add("lit");
+            board.tHead.rows[0].cells[column + 1].classList.add("lit");
+            tag.textContent = cell.dataset.wheel;
+        }
+
+        function refresh() {
+            locate();
+
+            if (threadKey !== "") tie(threadKey);
+        }
+
+        function replay() {
+            clearTimeout(timer);
+            transcript.replaceChildren();
+            line = 0;
+            typed = 0;
+            isAuto = moving;
+
+            if (!isAuto) {
+                settle();
+
+                return;
+            }
+
+            tick();
+        }
+
+        function reveal() {
+            if (revealed) return;
+
+            revealed = true;
+            root.classList.remove("loading");
+        }
+
+        function select(tab, focus) {
+            for (const other of tabs) {
+                const chosen = other === tab;
+
+                other.setAttribute("aria-selected", String(chosen));
+                other.tabIndex = chosen ? 0 : -1;
+                document.getElementById(other.getAttribute("aria-controls")).classList.toggle("shown", chosen);
+            }
+
+            if (focus) tab.focus();
+        }
+
+        function settle() {
+            transcript.replaceChildren();
+
+            for (const entry of recorded) {
+                append(entry.kind, entry.text);
+            }
+
+            line = recorded.length;
+        }
+
+        function steer(event) {
+            const index = tabs.indexOf(event.currentTarget);
+            const forward = ["ArrowDown", "ArrowRight"].includes(event.key);
+            const backward = ["ArrowUp", "ArrowLeft"].includes(event.key);
+
+            if (!forward && !backward) return;
+
+            event.preventDefault();
+            select(tabs[(index + (forward ? 1 : tabs.length - 1)) % tabs.length], true);
+        }
+
+        function submit(event) {
+            event.preventDefault();
+
+            const text = textField.value;
+            const echo = `duration.parse(${literal(text)})`;
+            const lines = parse(text);
+
+            clearTimeout(timer);
+            isAuto = false;
+
+            if (line < recorded.length) settle();
+
+            append("in", echo);
+
+            for (const entry of lines) {
+                append(entry.kind, entry.text);
+            }
+
+            result.textContent = lines[lines.length - 1].text;
+        }
+
+        function takeover(event) {
+            if (!isAuto || !event.isTrusted || event.target === again) return;
+
+            isAuto = false;
+            clearTimeout(timer);
+            settle();
+        }
+
+        function tick() {
+            if (!isAuto || !isSeen) return;
+
+            if (line >= recorded.length) {
+                timer = setTimeout(replay, HOLD_MS);
+
+                return;
+            }
+
+            const entry = recorded[line];
+
+            if (entry.kind !== "in") {
+                append(entry.kind, entry.text);
+                line += 1;
+                timer = setTimeout(tick, recorded[line]?.kind === "in" ? PAUSE_MS : OUTPUT_MS);
+
+                return;
+            }
+
+            const item = typed === 0 ? append("in", "") : transcript.lastElementChild;
+
+            typed += 1;
+            item.textContent = entry.text.slice(0, typed);
+            item.classList.toggle("typing", typed < entry.text.length);
+
+            if (typed < entry.text.length) {
+                timer = setTimeout(tick, TYPE_MS);
+
+                return;
+            }
+
+            typed = 0;
+            line += 1;
+            timer = setTimeout(tick, PAUSE_MS / 2);
+        }
+
+        function tie(key) {
+            const [source, target] = panels.map((panel) => panel.querySelector(`[data-link="${key}"]`));
+            const [zig, python] = panels.map((panel) => panel.getBoundingClientRect());
+            const box = pair.getBoundingClientRect();
+            const near = zig.right - box.left;
+            const far = python.left - box.left;
+            const bend = (far - near) / 2;
+            const fromY = source.getBoundingClientRect().bottom - box.top - 0.75;
+            const toY = target.getBoundingClientRect().bottom - box.top - 0.75;
+            const [first, second] = knots;
+            const changed = key !== threadKey;
+
+            threadKey = key;
+
+            for (const link of pair.querySelectorAll(".link")) {
+                link.classList.toggle("lit", link.dataset.link === key);
+            }
+
+            thread.classList.toggle("loose", far <= near);
+            thread.querySelector("path").setAttribute("d", `M ${near} ${fromY} C ${near + bend} ${fromY} ${far - bend} ${toY} ${far} ${toY}`);
+            first.setAttribute("cx", near);
+            first.setAttribute("cy", fromY);
+            second.setAttribute("cx", far);
+            second.setAttribute("cy", toY);
+
+            if (!changed) return;
+
+            thread.classList.remove("drawn");
+            thread.getBoundingClientRect();
+            thread.classList.add("drawn");
+        }
+
+        function timedelta(microseconds) {
+            const fields = [
+                ["days", microseconds / DAY_US],
+                ["seconds", microseconds % DAY_US / SECOND_US],
+                ["microseconds", microseconds % SECOND_US],
+            ];
+
+            const shown = fields.filter(([, value]) => value !== 0n).map(([name, value]) => `${name}=${value}`);
+
+            return `datetime.timedelta(${shown.join(", ") || "0"})`;
+        }
+
+        function trace(last) {
+            return [
+                { kind: "err", text: "Traceback (most recent call last):" },
+                { kind: "err", text: "  ..." },
+                { kind: "exc", text: last },
+            ];
+        }
+
+        const stylesheet = new Promise((resolve) => {
+            const link = document.getElementById("fonts");
+
+            if (link.sheet) return resolve();
+
+            link.addEventListener("load", resolve);
+            link.addEventListener("error", resolve);
+        });
+
+        stylesheet.then(() => document.fonts.ready).then(() => {
+            reveal();
+            refresh();
+        });
+
+        setTimeout(reveal, REVEAL_MS_MAX);
+
+        fetch(RELEASE_URL)
+            .then((response) => response.ok ? response.json() : Promise.reject(response.status))
+            .then((release) => {
+                version.textContent = release.tag_name;
+                version.href = release.html_url;
+            })
+            .catch(() => {});
+
+        for (const button of document.querySelectorAll("[data-copy]")) {
+            const source = document.getElementById(button.dataset.copy);
+
+            button.addEventListener("click", () => {
+                navigator.clipboard.writeText(source.textContent)
+                    .then(() => {
+                        button.textContent = "Copied";
+                        announcer.textContent = "Copied the commands";
+
+                        setTimeout(() => {
+                            button.textContent = "Copy";
+                        }, COPIED_MS);
+                    })
+                    .catch(() => getSelection().selectAllChildren(source));
+            });
+        }
+
+        for (const tab of tabs) {
+            tab.addEventListener("click", () => select(tab, false));
+            tab.addEventListener("keydown", steer);
+        }
+
+        addEventListener("scroll", () => {
+            if (ticking) return;
+
+            ticking = true;
+            requestAnimationFrame(locate);
+        }, { passive: true });
+
+        addEventListener("resize", refresh);
+
+        board.addEventListener("pointerover", (event) => point(event.target.closest("td[data-wheel]")));
+        board.addEventListener("pointerleave", () => point(null));
+        consoleBox.addEventListener("pointerdown", takeover);
+        consoleBox.addEventListener("focusin", takeover);
+        prompt.addEventListener("submit", submit);
+        again.addEventListener("click", replay);
+
+        pair.addEventListener("pointerover", (event) => {
+            const link = event.target.closest(".link");
+
+            if (link === null) return;
+
+            clearTimeout(threadTimer);
+
+            if (link.dataset.link !== threadKey) tie(link.dataset.link);
+        });
+
+        pair.addEventListener("pointerleave", () => {
+            clearTimeout(threadTimer);
+
+            if (threadSeen) threadTimer = setTimeout(cycle, THREAD_IDLE_MS);
+        });
+
+        if (moving) {
+            transcript.replaceChildren();
+
+            new IntersectionObserver((entries) => {
+                isSeen = entries[entries.length - 1].isIntersecting;
+                clearTimeout(timer);
+                tick();
+            }, { threshold: 0.4 }).observe(consoleBox);
+
+            new IntersectionObserver((entries) => {
+                hero.classList.toggle("idle", !entries[entries.length - 1].isIntersecting);
+            }).observe(hero);
+
+            new IntersectionObserver((entries) => {
+                threadSeen = entries[entries.length - 1].isIntersecting;
+                clearTimeout(threadTimer);
+
+                if (threadSeen) cycle();
+            }, { threshold: 0.3 }).observe(pair);
+
+            const placer = new IntersectionObserver((entries) => {
+                if (!entries[entries.length - 1].isIntersecting) return;
+
+                placer.disconnect();
+                lay();
+            }, { threshold: 0.2 });
+
+            placer.observe(board);
+
+            const unveil = new IntersectionObserver((entries) => {
+                for (const entry of entries) {
+                    if (!entry.isIntersecting) continue;
+
+                    entry.target.classList.add("seen");
+                    unveil.unobserve(entry.target);
+                }
+            }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
+
+            for (const item of document.querySelectorAll(".reveal")) {
+                unveil.observe(item);
+            }
+        } else {
+            tie(THREAD_ORDER[0]);
+        }
+
+        locate();
+    </script>
+</body>
+</html>
