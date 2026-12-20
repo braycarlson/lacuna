@@ -1,5 +1,6 @@
 const std = @import("std");
 
+const builtin = @import("builtin");
 const abi3t = @import("abi3t");
 const c = @import("c.zig");
 const limited = @import("limited");
@@ -76,6 +77,7 @@ comptime {
     for (c.exports) |name| {
         if (pypy_unavailable(name)) continue;
         if (headers_removed(name)) continue;
+        if (pypy_signature_mismatched(name)) continue;
 
         function_check(name);
     }
@@ -243,6 +245,30 @@ fn pypy_unavailable(comptime name: []const u8) bool {
     }
 
     return false;
+}
+
+fn pypy_signature_mismatched(comptime name: []const u8) bool {
+    comptime assert(name.len > 0);
+    comptime assert(c.pypy_signature_mismatch_windows.len > 0);
+
+    if (!c.pypy) return false;
+    if (builtin.target.os.tag != .windows) return false;
+
+    const listed = for (c.pypy_signature_mismatch_windows) |entry| {
+        if (std.mem.eql(u8, entry, name)) break true;
+    } else false;
+
+    if (!listed) return false;
+
+    const ours = function_information(@TypeOf(@field(c, name)));
+    const theirs = function_information(@TypeOf(@field(limited, name)));
+
+    if (std.meta.eql(class_of(ours.return_type.?), class_of(theirs.return_type.?))) {
+        @compileError("lacuna: '" ++ name ++ "' is listed as mismatched on Windows PyPy " ++
+            "but the headers agree");
+    }
+
+    return true;
 }
 
 fn headers_removed(comptime name: []const u8) bool {

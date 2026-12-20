@@ -18,6 +18,8 @@ from pathlib import Path
 import lacuna_build_paths
 
 
+CACHE_TAG_SIGNED = 'Signature: 8a477f597d28d172789f06886806bc55\n# a cache\n'
+CACHE_TAG_UNSIGNED = 'Signature: not the cache directory tag\n'
 LACUNA_FILES = ('LICENSE', 'build.zig', 'build.zig.zon', 'src', 'tools')
 FINGERPRINT = '0x3dc4b1addfd22072'
 FINGERPRINT_SUGGESTED = re.compile(r'use this value: (0x[0-9a-f]+)')
@@ -1102,9 +1104,17 @@ def test_pypy_interpreter_without_a_build_is_reported(
 
     with pytest.MonkeyPatch.context() as patch:
         module = lacuna_build_paths.backend()
-        expected = r'PyPy 3\.11 needs a PyPy build.*\.minor = 11'
+        expected = r'PyPy 3\.12 needs a PyPy build.*\.abi = "pp81".*\.minor = 12'
+        variable = module.project.sysconfig.get_config_var
 
-        patch.setattr(module.project, 'interpreter_suffix', lambda: '-pypy3.11')
+        def variable_of_pypy(name: str) -> object:
+            if name == 'EXT_SUFFIX':
+                return '.pypy312-pp81-x86_64-linux-gnu.so'
+
+            return variable(name)
+
+        patch.setattr(module.project, 'interpreter_suffix', lambda: '-pypy3.12')
+        patch.setattr(module.project.sysconfig, 'get_config_var', variable_of_pypy)
 
         with pytest.raises(module.project.ProjectError, match=expected):
             lacuna_build_paths.hook(project, 'build_wheel', str(workspace))
@@ -1234,6 +1244,46 @@ def test_graalpy_abi_comes_from_the_cache_tag() -> None:
         module.project.graalpy_abi_of('cpython-313')
 
 
+def test_pypy_abi_comes_from_the_extension_suffix() -> None:
+    module = lacuna_build_paths.backend()
+
+    assert module.project.pypy_abi_of('.pypy311-pp80-x86_64-linux-gnu.so') == 'pp80'
+    assert module.project.pypy_abi_of('.pypy312-pp81-x86_64-linux-gnu.so') == 'pp81'
+    assert module.project.pypy_abi_of('.pypy311-pp80-win_amd64.pyd') == 'pp80'
+
+    with pytest.raises(module.project.ProjectError, match='extension suffix'):
+        module.project.pypy_abi_of('.cpython-314-x86_64-linux-gnu.so')
+
+    with pytest.raises(module.project.ProjectError, match='extension suffix'):
+        module.project.pypy_abi_of('')
+
+
+def test_pypy_abi_other_than_lacuna_builds_is_rejected(*, project: Path) -> None:
+    assert project.is_dir()
+    assert '.free_threaded = &.{},' in BUILD_ZIG
+
+    stale = '.{ .abi = "pp80", .version = .{ .major = 3, .minor = 12 } }'
+    listed = f'.free_threaded = &.{{}},\n        .pypy = &.{{{stale}}},'
+    zig = shutil.which('zig')
+
+    assert zig is not None
+
+    (project / 'build.zig').write_text(BUILD_ZIG.replace('.free_threaded = &.{},', listed))
+
+    command = [zig, 'build', '-l']
+
+    completed = subprocess.run(
+        command,
+        capture_output=True,
+        check=False,
+        cwd=project,
+        text=True,
+    )
+
+    assert completed.returncode != 0
+    assert 'lists PyPy 3.12 with the ABI pp80; lacuna builds pp81' in completed.stderr
+
+
 def test_pypy_frontend_builds_a_pypy_wheel(*, project: Path, workspace: Path) -> None:
     assert project.is_dir()
     assert workspace.is_dir()
@@ -1303,6 +1353,71 @@ def test_wheel_follows_edits_to_python_sources(*, project: Path, workspace: Path
             contents.append(archive.read('greeter/extra.py'))
 
     assert contents == [b"VALUE = 'first'\n", b"VALUE = 'second'\n"]
+
+
+def cache_tree_write(root: Path) -> None:
+    assert root.is_dir()
+
+    cache = root / '.mypy_cache'
+    kept = root / 'notes'
+
+    cache.mkdir()
+    kept.mkdir()
+
+    (root / 'kept.py').write_text('VALUE = 1\n')
+    (cache / 'CACHEDIR.TAG').write_text(CACHE_TAG_SIGNED)
+    (cache / 'cache.json').write_text('{}\n')
+    (kept / 'CACHEDIR.TAG').write_text(CACHE_TAG_UNSIGNED)
+    (kept / 'note.json').write_text('{}\n')
+
+
+def test_source_collection_skips_tagged_cache_directories(*, workspace: Path) -> None:
+    assert workspace.is_dir()
+
+    module = lacuna_build_paths.backend()
+    source = workspace / 'source'
+    tree = source / 'python'
+
+    tree.mkdir(parents=True)
+    cache_tree_write(tree)
+
+    listed = module.archive.files_under(source, ['python'])
+    globbed = module.archive.files_under(source, ['python/kept.py'], include=('**/*.json',))
+
+    expected_listed = {'python/kept.py', 'python/notes/CACHEDIR.TAG', 'python/notes/note.json'}
+    expected_globbed = {'python/kept.py', 'python/notes/note.json'}
+
+    assert {path.relative_to(source).as_posix() for path in listed} == expected_listed
+    assert {path.relative_to(source).as_posix() for path in globbed} == expected_globbed
+
+
+def test_wheel_skips_tagged_cache_directories(*, project: Path, workspace: Path) -> None:
+    assert project.is_dir()
+    assert workspace.is_dir()
+    assert '.strip = false,' in BUILD_ZIG
+
+    sourced = '.python_source = builder.path("python"),\n        .strip = false,'
+    tree = project / 'python' / 'greeter'
+    listed = '.paths = .{ "LICENSE", "src", "vendor" },'
+    paths = '.paths = .{ "LICENSE", "src", "vendor", "python" },'
+    manifest = project / 'build.zig.zon'
+    output = workspace / 'dist'
+
+    (project / 'build.zig').write_text(BUILD_ZIG.replace('.strip = false,', sourced))
+    manifest.write_text(manifest.read_text().replace(listed, paths))
+    tree.mkdir(parents=True)
+    output.mkdir()
+    cache_tree_write(tree)
+
+    name = lacuna_build_paths.hook(project, 'build_wheel', str(output))
+
+    with zipfile.ZipFile(output / str(name)) as archive:
+        names = set(archive.namelist())
+
+    assert 'greeter/kept.py' in names
+    assert 'greeter/notes/CACHEDIR.TAG' in names
+    assert 'greeter/notes/note.json' in names
+    assert not any('.mypy_cache' in entry for entry in names)
 
 
 def test_pip_builds_the_wheel(*, project: Path, workspace: Path) -> None:
@@ -1632,7 +1747,18 @@ def test_cli_develop_falls_back_to_pip(*, workspace: Path) -> None:
     root = workspace / 'pip_app'
     inherited = dict(os.environ)
     created = [sys.executable, '-m', 'venv', str(environment)]
-    install = [str(python), '-m', 'pip', 'install', '--no-index', str(wheel)]
+
+    install = [
+        sys.executable,
+        '-m',
+        'pip',
+        '--python',
+        str(python),
+        'install',
+        '--no-index',
+        str(wheel),
+    ]
+
     probe = [str(python), '-c', 'import pip_app; print(pip_app.double(5))']
     zig = shutil.which('zig')
 

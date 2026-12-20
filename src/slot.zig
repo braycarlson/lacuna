@@ -1117,7 +1117,7 @@ pub fn SlotsType(comptime Binding: type, comptime Class: type) type {
                 if (flags & strided != strided) return buffer_refuse(state, refusal);
             }
 
-            const inline_layout: ?*Layout = if (c.pypy)
+            const inline_layout: ?*Layout = if (c.pypy_buffer_extended)
                 view._shape[0 .. 2 * buffer_module.dimensions_max]
             else
                 null;
@@ -1250,7 +1250,7 @@ pub fn SlotsType(comptime Binding: type, comptime Class: type) type {
 
             assert(previous > 0);
 
-            if (c.pypy) {
+            if (c.pypy_buffer_extended) {
                 const inline_layout: *anyopaque = &view._shape;
 
                 if (view.internal) |internal| assert(internal == inline_layout);

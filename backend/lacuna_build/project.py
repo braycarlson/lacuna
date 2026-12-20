@@ -73,6 +73,7 @@ PROJECT_KEYS_DYNAMIC = frozenset(
         'version',
     },
 )
+PYPY_SUFFIX_PATTERN = re.compile(r'\.pypy\d+-(pp\d+)[-.]')
 SDIST_EXCLUDE_KEY = 'sdist-exclude'
 SDIST_INCLUDE_KEY = 'sdist-include'
 STEP_PATTERN = re.compile(r'^  (\S+)', re.MULTILINE)
@@ -503,6 +504,24 @@ def graalpy_abi_of(cache_tag: str) -> str:
     return abi
 
 
+def pypy_abi_of(extension_suffix: str) -> str:
+    if not isinstance(extension_suffix, str):
+        message = f'an extension suffix is a string, not {type(extension_suffix).__name__}'
+        raise TypeError(message)
+
+    matched = PYPY_SUFFIX_PATTERN.match(extension_suffix)
+
+    if matched is None:
+        message = (
+            f'PyPy reports the extension suffix {extension_suffix!r}, '
+            'not .pypy<version>-pp<abi>-<platform>'
+        )
+
+        raise ProjectError(message)
+
+    return matched.group(1)
+
+
 def host_suffix(project: Project, *, prefix: str) -> str:
     if not isinstance(project, Project):
         message = f'host_suffix reads a Project, not {type(project).__name__}'
@@ -598,10 +617,11 @@ def step_require(project: Project, *, step: str, suffix: str) -> None:
     if suffix.startswith('-pypy'):
         version = suffix.removeprefix('-pypy')
         major, _, minor = version.partition('.')
+        abi = pypy_abi_of(sysconfig.get_config_var('EXT_SUFFIX') or '')
 
         message = (
             f'PyPy {version} needs a PyPy build, but build.zig builds none for it; add '
-            f'.{{ .abi = "pp80", .version = .{{ .major = {major}, .minor = {minor} }} }} to the '
+            f'.{{ .abi = "{abi}", .version = .{{ .major = {major}, .minor = {minor} }} }} to the '
             'pypy option of add_extension, or build with CPython'
         )
 

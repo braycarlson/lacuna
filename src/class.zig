@@ -677,7 +677,7 @@ pub fn method_count(comptime Class: type) u32 {
 
     if (picklable(Class)) result += 1;
     if (generic(Class)) result += 1;
-    if (@hasDecl(Class, "__getattr__")) result += 2;
+    if (@hasDecl(Class, "__getattr__") and !c.pypy) result += 2;
     if (@hasDecl(Class, "__ipow__")) result += 1;
 
     return result;
@@ -836,7 +836,7 @@ pub fn ClassType(comptime Binding: type, comptime Class: type) type {
                 index += 1;
             }
 
-            if (@hasDecl(Class, "__getattr__")) {
+            if (@hasDecl(Class, "__getattr__") and !c.pypy) {
                 result[index] = Slots.attribute_method;
                 result[index + 1] = Slots.generic_method;
                 index += 2;

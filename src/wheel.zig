@@ -62,6 +62,8 @@ const Wheel = struct {
 };
 
 const walker_bytes_max: u32 = 256 * 1024;
+const cache_tag_name = "CACHEDIR.TAG";
+const cache_tag_signature = "Signature: 8a477f597d28d172789f06886806bc55";
 const argument_count_max: u32 = 5 + 2 * (zip.entry_count_max - 2);
 const metadata_bytes_max: u32 = 4 * 1024 * 1024;
 const walker_entry_count_max: u32 = 64 * 1024;
@@ -251,13 +253,20 @@ fn directory_list(
     assert(wheel.names.len == zip.entry_count_max);
 
     var memory: std.heap.FixedBufferAllocator = .init(&wheel.walker_memory);
-    var walker = try directory.walk(memory.allocator());
+    var walker = try directory.walkSelectively(memory.allocator());
     defer walker.deinit();
 
     var count: u32 = 0;
 
     for (0..walker_entry_count_max) |_| {
         const item = try walker.next(io) orelse break;
+
+        if (item.kind == .directory) {
+            if (!try cache_directory_is(io, item)) try walker.enter(io, item);
+
+            continue;
+        }
+
         if (item.kind != .file) continue;
         if (!entry_included(item.path)) continue;
         if (count == wheel.names.len) return error.FileTooLarge;
@@ -276,6 +285,31 @@ fn directory_list(
     assert(count <= zip.entry_count_max);
 
     return count;
+}
+
+fn cache_directory_is(io: std.Io, entry: std.Io.Dir.Walker.Entry) Error!bool {
+    assert(entry.kind == .directory);
+    assert(entry.basename.len > 0);
+
+    var path_buffer: [std.Io.Dir.max_name_bytes + cache_tag_name.len + 1]u8 = undefined;
+    var signature_buffer: [cache_tag_signature.len]u8 = undefined;
+
+    const separator = std.Io.Dir.path.sep;
+    const tag_path = std.mem.print(&path_buffer, "{s}{c}{s}", .{
+        entry.basename,
+        separator,
+        cache_tag_name,
+    }) catch return error.NameTooLong;
+
+    const signature = entry.dir.readFile(io, tag_path, &signature_buffer) catch |err| switch (err) {
+        error.FileNotFound => return false,
+        error.IsDir => return false,
+        else => |other| return other,
+    };
+
+    assert(signature.len <= cache_tag_signature.len);
+
+    return std.mem.eql(u8, signature, cache_tag_signature);
 }
 
 fn entry_included(path: []const u8) bool {

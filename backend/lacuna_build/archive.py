@@ -9,6 +9,8 @@ import zipfile
 from pathlib import Path
 
 
+CACHE_TAG_NAME = 'CACHEDIR.TAG'
+CACHE_TAG_SIGNATURE = b'Signature: 8a477f597d28d172789f06886806bc55'
 DATE_TIME = (1980, 1, 1, 0, 0, 0)
 ENTRY_COUNT_MAX = 1 << 16
 EXCLUDED_NAMES = frozenset({'.git', '.zig-cache', '__pycache__', 'zig-out'})
@@ -81,7 +83,28 @@ def admitted(*, root: Path, path: Path) -> bool:
     if path.suffix == '.pyc':
         return False
 
-    return not any(part in EXCLUDED_NAMES for part in relative.parts)
+    if any(part in EXCLUDED_NAMES for part in relative.parts):
+        return False
+
+    ancestors = [root / parent for parent in relative.parents if parent.parts]
+
+    return not any(cache_directory_is(ancestor) for ancestor in ancestors)
+
+
+def cache_directory_is(directory: Path) -> bool:
+    if not directory.is_dir():
+        message = f'{directory} is not a directory to check for a cache tag'
+        raise ValueError(message)
+
+    tag = directory / CACHE_TAG_NAME
+
+    if not tag.is_file():
+        return False
+
+    with tag.open('rb') as handle:
+        signature = handle.read(len(CACHE_TAG_SIGNATURE))
+
+    return signature == CACHE_TAG_SIGNATURE
 
 
 def excluded(*, root: Path, path: Path, patterns: tuple[str, ...]) -> bool:
@@ -120,7 +143,8 @@ def directory_files(directory: Path) -> list[Path]:
                 continue
 
             if child.is_dir():
-                pending.append(child)
+                if not cache_directory_is(child):
+                    pending.append(child)
             else:
                 result.append(child)
 

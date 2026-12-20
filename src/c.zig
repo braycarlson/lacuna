@@ -1,5 +1,6 @@
 const std = @import("std");
 
+const builtin = @import("builtin");
 const root = @import("root");
 const version_module = @import("version.zig");
 
@@ -250,6 +251,11 @@ pub const pypy_signature_mismatch_3_11 = [_][]const u8{
     "PyUnicode_Tailmatch",
 };
 
+pub const pypy_signature_mismatch_windows = [_][]const u8{
+    "PyInterpreterState_GetID",
+    "PyThreadState_SetAsyncExc",
+};
+
 pub const headers_removed_3_15 = [_][]const u8{"PyWeakref_GetObject"};
 
 pub const raw = @import("raw.zig");
@@ -282,6 +288,10 @@ pub const Gate = struct {
             if (abi.pypy.minor < 12) {
                 if (names_contain(&pypy_unavailable_3_11, name)) return .pypy;
                 if (names_contain(&pypy_signature_mismatch_3_11, name)) return .pypy_signature;
+            }
+
+            if (builtin.target.os.tag == .windows) {
+                if (names_contain(&pypy_signature_mismatch_windows, name)) return .pypy_signature;
             }
         }
 
@@ -421,6 +431,7 @@ pub const graalpy = abi == .graalpy;
 pub const object_alignment: u32 = @alignOf(?*anyopaque);
 pub const opaque_object = abi == .abi3t;
 pub const pypy = abi == .pypy;
+pub const pypy_buffer_extended = pypy and abi.pypy.minor < 12;
 pub const unlocked_possible = free_threaded or opaque_object;
 pub const pypy_linked_header = pypy and abi.pypy.minor < 12;
 pub const versioned = abi == .versioned;
@@ -671,7 +682,7 @@ pub const PyMemberDef = extern struct {
     doc: ?[*:0]const u8,
 };
 
-pub const Py_buffer = if (pypy) extern struct {
+pub const Py_buffer = if (pypy_buffer_extended) extern struct {
     buf: ?*anyopaque,
     obj: ?*PyObject,
     len: Py_ssize_t,
@@ -1108,7 +1119,11 @@ comptime {
     assert(@sizeOf(PyABIInfo) == 12);
 
     assert(@sizeOf(Py_ssize_t) == @sizeOf(usize));
-    if (!pypy) assert(@sizeOf(Py_buffer) == if (@sizeOf(usize) == 8) 80 else 44);
+
+    if (!pypy_buffer_extended) {
+        assert(@sizeOf(Py_buffer) == if (@sizeOf(usize) == 8) 80 else 44);
+    }
+
     assert(PyBUF_C_CONTIGUOUS == 0x38);
 }
 

@@ -395,7 +395,7 @@ pub const graalpy_all = [_]GraalPyVersion{
 
 pub const pypy_all = [_]PyPyVersion{
     .{ .abi = "pp80", .version = .{ .major = 3, .minor = 11 } },
-    .{ .abi = "pp80", .version = .{ .major = 3, .minor = 12 } },
+    .{ .abi = "pp81", .version = .{ .major = 3, .minor = 12 } },
 };
 
 pub const versioned_all = [_]Version{
@@ -848,6 +848,8 @@ const platforms_bundled = bundled: {
     break :bundled kept;
 };
 
+const pip_requirement = "pip<26.3";
+
 pub const python_exclude_default = [_][]const u8{ ".pyc", ".pyo" };
 
 pub const python_default = [_][]const u8{
@@ -856,6 +858,8 @@ pub const python_default = [_][]const u8{
     "--no-project",
     "--with",
     "pytest",
+    "--with",
+    pip_requirement,
     "python",
 };
 
@@ -1509,6 +1513,15 @@ comptime {
         assert(version.major == 3);
         assert(version.minor >= versioned_minor_min);
         assert(version.minor <= versioned_minor_max);
+    }
+
+    assert(pypy_all.len <= pypy_count_max);
+    assert(pypy_all.len == pypy_minor_max - pypy_minor_min + 1);
+
+    for (pypy_all, 0..) |pypy, index| {
+        assert(pypy.version.major == 3);
+        assert(pypy.version.minor == pypy_minor_min + index);
+        assert(pypy.abi.len > 0);
     }
 }
 
@@ -2170,7 +2183,7 @@ fn add_pypy_tests(context: *const Context, extension: *const Extension, example:
             "--with",
             "pytest",
             "--with",
-            "pip",
+            pip_requirement,
             "python",
         };
 
@@ -2210,7 +2223,7 @@ fn add_graalpy_tests(context: *const Context, extension: *const Extension, examp
             "--with",
             "pytest",
             "--with",
-            "pip",
+            pip_requirement,
             "python",
             "--vm.Xmx4g",
             "--experimental-options",
@@ -5497,7 +5510,29 @@ fn pypy_validate(options: *const ExtensionOptions) void {
         if (pypy.abi.len == 0) {
             std.process.fatal("lacuna: {s} lists a PyPy without an ABI", .{name});
         }
+
+        const expected = pypy_abi_of_minor(minor);
+
+        if (!std.mem.eql(u8, pypy.abi, expected)) {
+            std.process.fatal("lacuna: {s} lists PyPy 3.{d} with the ABI {s}; lacuna builds {s}", .{
+                name,
+                minor,
+                pypy.abi,
+                expected,
+            });
+        }
     }
+}
+
+fn pypy_abi_of_minor(minor: u8) []const u8 {
+    assert(minor >= pypy_minor_min);
+    assert(minor <= pypy_minor_max);
+
+    for (pypy_all) |pypy| {
+        if (pypy.version.minor == minor) return pypy.abi;
+    }
+
+    unreachable;
 }
 
 fn data_validate(options: *const ExtensionOptions) void {
